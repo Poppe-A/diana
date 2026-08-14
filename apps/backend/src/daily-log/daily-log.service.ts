@@ -19,6 +19,8 @@ export type DailyLogView = {
   periodFlow: PeriodFlowLevel | null;
   anxietyLevel: number;
   sleepQuality: number;
+  restingHeartRate: number | null;
+  weightKg: number | null;
 };
 
 /** Une entrée par jour calendaire ; `log` est null si non renseigné. */
@@ -93,6 +95,17 @@ export class DailyLogService {
     return value;
   }
 
+  private normalizeWeightKg(value: string | number | null): number | null {
+    if (value === null || value === undefined || value === '') {
+      return null;
+    }
+    const n = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(n)) {
+      throw new InternalServerErrorException('Daily log weight unreadable');
+    }
+    return Math.round(n * 10) / 10;
+  }
+
   private toView(row: DailyLog): DailyLogView {
     const decryptedComment = row.comment ? this.crypto.decryptText(row.comment) : null;
     return {
@@ -104,6 +117,8 @@ export class DailyLogService {
       periodFlow: this.normalizePeriodFlow(row.periodFlow),
       anxietyLevel: row.anxietyLevel ?? 0,
       sleepQuality: row.sleepQuality ?? 0,
+      restingHeartRate: row.restingHeartRate ?? null,
+      weightKg: this.normalizeWeightKg(row.weightKg),
     };
   }
 
@@ -157,6 +172,12 @@ export class DailyLogService {
       existing.anxietyLevel = dto.anxietyLevel;
       existing.sleepQuality =
         dto.sleepQuality !== undefined ? dto.sleepQuality : (existing.sleepQuality ?? 0);
+      if (dto.restingHeartRate !== undefined) {
+        existing.restingHeartRate = dto.restingHeartRate;
+      }
+      if (dto.weightKg !== undefined) {
+        existing.weightKg = dto.weightKg === null ? null : String(dto.weightKg);
+      }
       const saved = await this.repo.save(existing);
       return this.toView(saved);
     }
@@ -169,6 +190,8 @@ export class DailyLogService {
       periodFlow: periodFlowValue,
       anxietyLevel: dto.anxietyLevel,
       sleepQuality,
+      restingHeartRate: dto.restingHeartRate ?? null,
+      weightKg: dto.weightKg === undefined || dto.weightKg === null ? null : String(dto.weightKg),
     });
     const saved = await this.repo.save(created);
     return this.toView(saved);

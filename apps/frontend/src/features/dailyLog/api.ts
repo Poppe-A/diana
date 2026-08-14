@@ -8,6 +8,8 @@ export type SaveDailyLogPayload = {
   periodFlow?: PeriodFlowLevel;
   anxietyLevel: number;
   sleepQuality?: number;
+  restingHeartRate?: number | null;
+  weightKg?: number | null;
 };
 
 export async function fetchTodayLog(): Promise<DailyLogView | null> {

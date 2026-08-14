@@ -1,4 +1,4 @@
-import DisplaySettings from '@mui/icons-material/FilterList';
+import FilterListIcon from '@mui/icons-material/FilterList';
 import {
   Checkbox,
   Divider,
@@ -61,7 +61,7 @@ export function HistoryChartDisplayMenu({ options, footerOptions = [] }: Props) 
     <>
       <Tooltip title="Affichage du graphe">
         <IconButton
-          size="large"
+          size="small"
           aria-label="Réglages d’affichage du graphe"
           aria-controls={open ? 'history-chart-display-menu' : undefined}
           aria-haspopup="true"
@@ -69,16 +69,13 @@ export function HistoryChartDisplayMenu({ options, footerOptions = [] }: Props) 
           onClick={(e) => setAnchorEl(e.currentTarget)}
           sx={{
             flexShrink: 0,
-            width: 48,
-            height: 48,
+            borderRadius: 0.5,
+            border: '1px solid',
+            borderColor: open ? CHART_ACCENT_VIOLET : 'divider',
             color: open ? CHART_ACCENT_VIOLET : 'text.secondary',
-            border: '2px solid currentColor',
-            '&:hover': {
-              bgcolor: 'transparent',
-            },
           }}
         >
-          <DisplaySettings sx={{ fontSize: 34 }} />
+          <FilterListIcon />
         </IconButton>
       </Tooltip>
       <Menu
@@ -86,8 +83,8 @@ export function HistoryChartDisplayMenu({ options, footerOptions = [] }: Props) 
         anchorEl={anchorEl}
         open={open}
         onClose={() => setAnchorEl(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{
           paper: { sx: { minWidth: 220, maxWidth: 'calc(100vw - 24px)' } },
         }}

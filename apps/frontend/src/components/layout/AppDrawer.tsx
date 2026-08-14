@@ -12,6 +12,7 @@ import {
   Typography,
 } from '@mui/material';
 import LogoutIcon from '@mui/icons-material/Logout';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { logout } from '../../store/authSlice';
@@ -41,6 +42,8 @@ export function AppDrawer({ open, onClose }: Props) {
     await dispatch(logout());
     navigate('/login');
   };
+
+  const optionsSelected = location.pathname.startsWith('/options');
 
   return (
     <Drawer
@@ -86,6 +89,19 @@ export function AppDrawer({ open, onClose }: Props) {
             </ListItemButton>
           );
         })}
+      </List>
+      <List disablePadding>
+        <ListItemButton
+          component={RouterLink}
+          to="/options"
+          selected={optionsSelected}
+          onClick={onClose}
+        >
+          <ListItemIcon sx={{ minWidth: 40 }}>
+            <SettingsOutlinedIcon />
+          </ListItemIcon>
+          <ListItemText primary="Options" />
+        </ListItemButton>
       </List>
       <Divider />
       <Box sx={{ p: 2 }}>

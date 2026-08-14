@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { HistoryViewportStats } from './utils/historyViewportStats';
 import { Alert, Stack } from '@mui/material';
 import { AppLayout } from '../../components/layout/AppLayout';
-import { RangeSelector } from './components/RangeSelector';
 import { HistorySummary } from './components/HistorySummary';
 import { HistoryLogEditDialog } from './components/HistoryLogEditDialog';
 import { SensationChart } from './components/SensationChart';
@@ -32,7 +31,7 @@ function HistoryPageContent() {
   const { days, filledCount, initialLoading, isRefreshing, error, periodDates, average, patchDay } =
     useHistoryLogs(range);
   const { events } = useHistoryEvents(range);
-  const { showPainDetailsInTooltip } = useHistoryChartDisplay();
+  const { showPainDetailsInTooltip, canShowPeriodBands } = useHistoryChartDisplay();
   const chartDataLoading = initialLoading || isRefreshing;
   const chartDays = useMemo(
     () => resolveChartDays(range, days, chartDataLoading),
@@ -94,6 +93,7 @@ function HistoryPageContent() {
           count={viewportStats?.count ?? filledCount}
           average={viewportStats?.average ?? average}
           periodDays={viewportStats?.periodDays ?? periodDates.length}
+          showPeriodDays={canShowPeriodBands}
           viewportLabel={
             viewportStats
               ? { dateFrom: viewportStats.dateFrom, dateTo: viewportStats.dateTo }
@@ -101,13 +101,12 @@ function HistoryPageContent() {
           }
         />
 
-        <RangeSelector value={range} onChange={setRange} />
-
         {error && <Alert severity="error">{error}</Alert>}
 
         <SensationChart
           days={chartDays}
           range={range}
+          onRangeChange={setRange}
           events={events}
           dataLoading={chartDataLoading}
           painsByDate={painsByDate}
@@ -116,7 +115,9 @@ function HistoryPageContent() {
           onViewportStatsChange={chartDataLoading ? undefined : handleViewportStatsChange}
         />
 
-        <PeriodDaysList dates={periodDates} onDateClick={setEditDate} />
+        {canShowPeriodBands ? (
+          <PeriodDaysList dates={periodDates} onDateClick={setEditDate} />
+        ) : null}
 
         <HistoryLogEditDialog
           open={editDate !== null}

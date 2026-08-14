@@ -4,16 +4,19 @@ import { fetchLogsRange } from '../../dailyLog/api';
 import type { DailyLogHistoryDay, DailyLogView } from '../../dailyLog/types';
 import { densifyHistoryDays } from '../utils/densifyHistoryDays';
 
-export type RangeKey = '30d' | '3m' | '1y';
+export type RangeKey = '30d' | '3m' | '1y' | '3y';
+
+const RANGE_FROM: Record<RangeKey, { amount: number; unit: dayjs.ManipulateType }> = {
+  '30d': { amount: 30, unit: 'day' },
+  '3m': { amount: 3, unit: 'month' },
+  '1y': { amount: 1, unit: 'year' },
+  '3y': { amount: 3, unit: 'year' },
+};
 
 export function rangeToDates(key: RangeKey): { from: string; to: string } {
   const to = dayjs();
-  const from =
-    key === '30d'
-      ? to.subtract(30, 'day')
-      : key === '3m'
-        ? to.subtract(3, 'month')
-        : to.subtract(1, 'year');
+  const { amount, unit } = RANGE_FROM[key];
+  const from = to.subtract(amount, unit);
   return { from: from.format('YYYY-MM-DD'), to: to.format('YYYY-MM-DD') };
 }
 

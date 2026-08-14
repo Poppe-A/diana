@@ -5,6 +5,8 @@ export type DailyLogDraft = {
   sensation: number;
   anxietyLevel: number;
   sleepQuality: number;
+  restingHeartRate: number | null;
+  weightKg: number | null;
   comment: string;
   isPeriodDay: boolean;
   periodFlow: '' | PeriodFlowLevel;
@@ -14,6 +16,8 @@ export const EMPTY_DAILY_LOG_DRAFT: DailyLogDraft = {
   sensation: 5,
   anxietyLevel: 0,
   sleepQuality: 0,
+  restingHeartRate: null,
+  weightKg: null,
   comment: '',
   isPeriodDay: false,
   periodFlow: '',
@@ -25,6 +29,8 @@ export function draftFromLog(log: DailyLogView | null | undefined): DailyLogDraf
     sensation: log.sensation,
     anxietyLevel: log.anxietyLevel ?? 0,
     sleepQuality: log.sleepQuality ?? 0,
+    restingHeartRate: log.restingHeartRate ?? null,
+    weightKg: log.weightKg ?? null,
     comment: log.comment ?? '',
     isPeriodDay: log.isPeriodDay,
     periodFlow: log.periodFlow ?? '',
@@ -36,16 +42,30 @@ export function draftToSavePayload(draft: DailyLogDraft): SaveDailyLogPayload {
     sensation: draft.sensation,
     anxietyLevel: draft.anxietyLevel,
     sleepQuality: draft.sleepQuality,
+    restingHeartRate: draft.restingHeartRate,
+    weightKg: draft.weightKg,
     comment: draft.comment || undefined,
     isPeriodDay: draft.isPeriodDay,
     ...(draft.isPeriodDay && draft.periodFlow ? { periodFlow: draft.periodFlow } : {}),
   };
 }
 
-const WIZARD_SAVE_STEPS = ['sensation', 'anxiety', 'sleep', 'period', 'comment'] as const;
+const WIZARD_SAVE_STEPS = [
+  'sensation',
+  'anxiety',
+  'sleep',
+  'heartRate',
+  'weight',
+  'period',
+  'comment',
+] as const;
 export type WizardSaveStep = (typeof WIZARD_SAVE_STEPS)[number];
 
-/** N’envoie sleepQuality qu’à partir de l’étape sommeil (compatible API sans ce champ). */
+function wizardStepReached(completedStep: WizardSaveStep, target: WizardSaveStep): boolean {
+  return WIZARD_SAVE_STEPS.indexOf(completedStep) >= WIZARD_SAVE_STEPS.indexOf(target);
+}
+
+/** N’envoie les champs optionnels qu’à partir de leur étape (compatible API partielle). */
 export function draftToWizardSavePayload(
   completedStep: WizardSaveStep,
   draft: DailyLogDraft,
@@ -65,8 +85,14 @@ export function draftToWizardSavePayload(
     payload.comment = draft.comment;
   }
 
-  if (completedStep === 'sleep' || completedStep === 'period' || completedStep === 'comment') {
+  if (wizardStepReached(completedStep, 'sleep')) {
     payload.sleepQuality = draft.sleepQuality;
+  }
+  if (wizardStepReached(completedStep, 'heartRate')) {
+    payload.restingHeartRate = draft.restingHeartRate;
+  }
+  if (wizardStepReached(completedStep, 'weight')) {
+    payload.weightKg = draft.weightKg;
   }
 
   return payload;

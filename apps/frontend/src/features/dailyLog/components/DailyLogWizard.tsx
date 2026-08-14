@@ -18,35 +18,58 @@ import {
   type WizardSaveStep,
 } from '../dailyLogPayload';
 import {
+  RESTING_HEART_RATE_MAX,
+  RESTING_HEART_RATE_MIN,
   SENSATION_MAX,
   SENSATION_MIN,
   SLEEP_QUALITY_MAX,
   SLEEP_QUALITY_MIN,
+  WEIGHT_KG_MAX,
+  WEIGHT_KG_MIN,
 } from '../types';
 import { AnxietySlider } from './AnxietySlider';
 import { PhysicalPainCard } from '../../physicalPain/components/PhysicalPainCard';
+import { RestingHeartRateField } from './RestingHeartRateField';
 import { SensationSlider } from './SensationSlider';
 import { SleepSlider } from './SleepSlider';
+import { WeightField } from './WeightField';
 import { WizardPeriodStep } from './WizardPeriodStep';
 
-const STEPS = ['sensation', 'anxiety', 'sleep', 'period', 'pains', 'comment'] as const;
+const STEPS = [
+  'sensation',
+  'anxiety',
+  'sleep',
+  'heartRate',
+  'weight',
+  'period',
+  'pains',
+  'comment',
+] as const;
 type Step = (typeof STEPS)[number];
 
 const STEP_LABELS: Record<Step, string> = {
   sensation: 'Ressenti global',
   anxiety: 'Niveau d’anxiété',
   sleep: 'Sommeil',
+  heartRate: 'Fréquence cardiaque au repos',
+  weight: 'Poids',
   period: 'Règles',
   pains: 'Douleurs physiques',
   comment: 'Commentaire',
 };
 
+type DailyFormVisibility = {
+  showPeriodStep?: boolean;
+  showAnxietyStep?: boolean;
+  showSleepStep?: boolean;
+  showHeartRateStep?: boolean;
+  showWeightStep?: boolean;
+};
+
 type Props = {
   date: string;
   onComplete: () => void;
-  /** Masquera l’étape règles quand le profil utilisateur le permettra. */
-  showPeriodStep?: boolean;
-};
+} & DailyFormVisibility;
 
 function stepIndexOf(step: Step): number {
   return STEPS.indexOf(step);
@@ -56,18 +79,61 @@ function isWizardSaveStep(step: Step): step is WizardSaveStep {
   return step !== 'pains';
 }
 
-function buildActiveSteps(showPeriodStep: boolean): Step[] {
-  return showPeriodStep ? [...STEPS] : STEPS.filter((s) => s !== 'period');
+function buildActiveSteps({
+  showPeriodStep,
+  showAnxietyStep,
+  showSleepStep,
+  showHeartRateStep,
+  showWeightStep,
+}: Required<DailyFormVisibility>): Step[] {
+  return STEPS.filter((step) => {
+    if (step === 'period') return showPeriodStep;
+    if (step === 'anxiety') return showAnxietyStep;
+    if (step === 'sleep') return showSleepStep;
+    if (step === 'heartRate') return showHeartRateStep;
+    if (step === 'weight') return showWeightStep;
+    return true;
+  });
 }
 
-export function DailyLogWizard({ date, onComplete, showPeriodStep = true }: Props) {
-  const activeSteps = useMemo(() => buildActiveSteps(showPeriodStep), [showPeriodStep]);
+function isHeartRateValid(value: number | null): boolean {
+  if (value === null) return true;
+  return value >= RESTING_HEART_RATE_MIN && value <= RESTING_HEART_RATE_MAX;
+}
+
+function isWeightValid(value: number | null): boolean {
+  if (value === null) return true;
+  return value >= WEIGHT_KG_MIN && value <= WEIGHT_KG_MAX;
+}
+
+export function DailyLogWizard({
+  date,
+  onComplete,
+  showPeriodStep = true,
+  showAnxietyStep = true,
+  showSleepStep = true,
+  showHeartRateStep = true,
+  showWeightStep = true,
+}: Props) {
+  const activeSteps = useMemo(
+    () =>
+      buildActiveSteps({
+        showPeriodStep,
+        showAnxietyStep,
+        showSleepStep,
+        showHeartRateStep,
+        showWeightStep,
+      }),
+    [showPeriodStep, showAnxietyStep, showSleepStep, showHeartRateStep, showWeightStep],
+  );
   const [stepIndex, setStepIndex] = useState(0);
   const [maxSavedStepIndex, setMaxSavedStepIndex] = useState(-1);
   const [draft, setDraft] = useState<DailyLogDraft>({
     sensation: 5,
     anxietyLevel: 0,
     sleepQuality: 0,
+    restingHeartRate: null,
+    weightKg: null,
     comment: '',
     isPeriodDay: false,
     periodFlow: '',
@@ -241,6 +307,10 @@ export function DailyLogWizard({ date, onComplete, showPeriodStep = true }: Prop
     );
   }
 
+  const nextDisabled =
+    (step === 'heartRate' && !isHeartRateValid(draft.restingHeartRate)) ||
+    (step === 'weight' && !isWeightValid(draft.weightKg));
+
   return (
     <Card variant="outlined" component="section" aria-labelledby="daily-log-wizard-title">
       <CardContent>
@@ -276,11 +346,37 @@ export function DailyLogWizard({ date, onComplete, showPeriodStep = true }: Prop
                 />
               </Stack>
             )}
+            {step === 'heartRate' && (
+              <Stack spacing={1}>
+                <Typography variant="body2" color="text.secondary">
+                  Laisse vide si tu ne mesures pas aujourd’hui.
+                </Typography>
+                <RestingHeartRateField
+                  value={draft.restingHeartRate}
+                  onChange={(restingHeartRate) => updateDraft({ restingHeartRate })}
+                />
+              </Stack>
+            )}
+            {step === 'weight' && (
+              <Stack spacing={1}>
+                <Typography variant="body2" color="text.secondary">
+                  Laisse vide si tu ne mesures pas aujourd’hui.
+                </Typography>
+                <WeightField
+                  value={draft.weightKg}
+                  onChange={(weightKg) => updateDraft({ weightKg })}
+                />
+              </Stack>
+            )}
           </Box>
 
           {error && <Alert severity="error">{error}</Alert>}
 
-          {renderNavButtons(hasCompletedLaterSteps ? 'Étape suivante' : 'Suivant', goNext)}
+          {renderNavButtons(
+            hasCompletedLaterSteps ? 'Étape suivante' : 'Suivant',
+            goNext,
+            nextDisabled,
+          )}
         </Stack>
       </CardContent>
     </Card>

@@ -7,6 +7,8 @@ export function isSubstantiveDailyLog(log: DailyLogView | null): boolean {
     log.sensation !== 5 ||
     log.anxietyLevel !== 0 ||
     log.sleepQuality !== 0 ||
+    log.restingHeartRate !== null ||
+    log.weightKg !== null ||
     log.isPeriodDay ||
     Boolean(log.comment?.trim())
   );

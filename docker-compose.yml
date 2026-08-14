@@ -42,10 +42,14 @@ services:
     ports:
       - 5273:5273
       - 4273:4173
+    environment:
+      - VITE_API_PROXY_TARGET=http://back:3000
     volumes:
       - .:/app
       - diana-node-modules:/app/node_modules
     working_dir: /app
+    depends_on:
+      - back
     restart: on-failure:3
     command: sleep infinity
 

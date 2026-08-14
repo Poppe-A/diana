@@ -1,21 +1,24 @@
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
+import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
 import {
   Alert,
   Box,
-  Button,
   Card,
   CardContent,
   Divider,
   FormControl,
   FormControlLabel,
+  IconButton,
+  InputAdornment,
   InputLabel,
   MenuItem,
   Select,
   Stack,
   Switch,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -29,14 +32,21 @@ import {
   PERIOD_FLOW_LABELS,
   PERIOD_FLOW_ORDER,
   PeriodFlowLevel,
+  RESTING_HEART_RATE_MAX,
+  RESTING_HEART_RATE_MIN,
   SENSATION_MAX,
   SENSATION_MIN,
   SLEEP_QUALITY_MAX,
   SLEEP_QUALITY_MIN,
+  WEIGHT_KG_MAX,
+  WEIGHT_KG_MIN,
   type DailyLogView,
 } from '../types';
 import { saveDailyLog } from '../api';
 import { draftFromLog, draftToSavePayload, type DailyLogDraft } from '../dailyLogPayload';
+import { useAppSelector } from '../../../hooks';
+import { RestingHeartRateField } from './RestingHeartRateField';
+import { WeightField } from './WeightField';
 
 type Form = DailyLogDraft;
 
@@ -47,6 +57,13 @@ const schema: yup.ObjectSchema<Form> = yup
     sensation: yup.number().min(SENSATION_MIN).max(SENSATION_MAX).required(),
     anxietyLevel: yup.number().min(ANXIETY_MIN).max(ANXIETY_MAX).required(),
     sleepQuality: yup.number().min(SLEEP_QUALITY_MIN).max(SLEEP_QUALITY_MAX).required(),
+    restingHeartRate: yup
+      .number()
+      .nullable()
+      .defined()
+      .min(RESTING_HEART_RATE_MIN)
+      .max(RESTING_HEART_RATE_MAX),
+    weightKg: yup.number().nullable().defined().min(WEIGHT_KG_MIN).max(WEIGHT_KG_MAX),
     comment: yup.string().default(''),
     isPeriodDay: yup.boolean().required(),
     periodFlow: yup.mixed<'' | PeriodFlowLevel>().oneOf(PERIOD_FLOW_FORM_VALUES).default(''),
@@ -58,6 +75,8 @@ function formSnapshot(values: Form): string {
     sensation: values.sensation,
     anxietyLevel: values.anxietyLevel,
     sleepQuality: values.sleepQuality,
+    restingHeartRate: values.restingHeartRate,
+    weightKg: values.weightKg,
     comment: values.comment,
     isPeriodDay: values.isPeriodDay,
     periodFlow: values.periodFlow,
@@ -69,11 +88,18 @@ type Props = {
   initial?: DailyLogView | null;
   /** Log renvoyé par l’API après sauvegarde — mise à jour du state parent, sans reload. */
   onLogUpdated?: (log: DailyLogView) => void;
-  /** Uniquement après « Enregistrer le commentaire » (ex. fermer la modale). */
+  /** Uniquement après enregistrement du commentaire (ex. fermer la modale). */
   onCommentSaved?: () => void;
 };
 
 export function DailyLogForm({ date, initial, onLogUpdated, onCommentSaved }: Props) {
+  const options = useAppSelector((s) => s.auth.user?.options);
+  const showAnxiety = options?.trackAnxiety ?? true;
+  const showSleep = options?.trackSleep ?? true;
+  const showHeartRate = options?.trackRestingHeartRate ?? true;
+  const showWeight = options?.trackWeight ?? true;
+  const showPeriod = options?.trackPeriod ?? false;
+
   const [successToast, setSuccessToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [autoSaving, setAutoSaving] = useState(false);
@@ -178,89 +204,127 @@ export function DailyLogForm({ date, initial, onLogUpdated, onCommentSaved }: Pr
             />
           </Box>
 
-          <Box>
-            <Typography variant="h6">Niveau d’anxiété</Typography>
-            <Controller
-              name="anxietyLevel"
-              control={control}
-              render={({ field }) => (
-                <AnxietySlider
-                  value={field.value}
-                  onChange={field.onChange}
-                  onChangeCommitted={() => void persistCurrentIfChanged()}
-                />
-              )}
-            />
-          </Box>
-
-          <Box>
-            <Typography variant="h6">Sommeil</Typography>
-            <Controller
-              name="sleepQuality"
-              control={control}
-              render={({ field }) => (
-                <SleepSlider
-                  value={field.value}
-                  onChange={field.onChange}
-                  onChangeCommitted={() => void persistCurrentIfChanged()}
-                />
-              )}
-            />
-          </Box>
-
-          <Controller
-            name="isPeriodDay"
-            control={control}
-            render={({ field }) => (
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={field.value}
-                    disabled={saving}
-                    onChange={(_, checked) => {
-                      field.onChange(checked);
-                      if (!checked) {
-                        setValue('periodFlow', '', { shouldDirty: true });
-                      }
-                      void Promise.resolve().then(() => persistCurrentIfChanged());
-                    }}
-                  />
-                }
-                label="Règles aujourd’hui"
-              />
-            )}
-          />
-
-          {isPeriodDay && (
-            <Controller
-              name="periodFlow"
-              control={control}
-              render={({ field }) => (
-                <FormControl fullWidth>
-                  <InputLabel id="daily-log-period-flow-label">Intensité du flux</InputLabel>
-                  <Select
-                    {...field}
-                    disabled={saving}
-                    labelId="daily-log-period-flow-label"
-                    label="Intensité du flux"
+          {showAnxiety && (
+            <Box>
+              <Typography variant="h6">Niveau d’anxiété</Typography>
+              <Controller
+                name="anxietyLevel"
+                control={control}
+                render={({ field }) => (
+                  <AnxietySlider
                     value={field.value}
-                    onChange={(e) => {
-                      field.onChange(e.target.value);
-                      void Promise.resolve().then(() => persistCurrentIfChanged());
-                    }}
-                  >
-                    <MenuItem value="">
-                      <em>Non renseigné</em>
-                    </MenuItem>
-                    {PERIOD_FLOW_ORDER.map((level) => (
-                      <MenuItem key={level} value={level}>
-                        {PERIOD_FLOW_LABELS[level]}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+                    onChange={field.onChange}
+                    onChangeCommitted={() => void persistCurrentIfChanged()}
+                  />
+                )}
+              />
+            </Box>
+          )}
+
+          {showSleep && (
+            <Box>
+              <Typography variant="h6">Sommeil</Typography>
+              <Controller
+                name="sleepQuality"
+                control={control}
+                render={({ field }) => (
+                  <SleepSlider
+                    value={field.value}
+                    onChange={field.onChange}
+                    onChangeCommitted={() => void persistCurrentIfChanged()}
+                  />
+                )}
+              />
+            </Box>
+          )}
+
+          {showHeartRate && (
+            <Controller
+              name="restingHeartRate"
+              control={control}
+              render={({ field }) => (
+                <RestingHeartRateField
+                  value={field.value}
+                  disabled={saving}
+                  onChange={field.onChange}
+                  onBlur={() => void persistCurrentIfChanged()}
+                />
               )}
             />
+          )}
+
+          {showWeight && (
+            <Controller
+              name="weightKg"
+              control={control}
+              render={({ field }) => (
+                <WeightField
+                  value={field.value}
+                  disabled={saving}
+                  onChange={field.onChange}
+                  onBlur={() => void persistCurrentIfChanged()}
+                />
+              )}
+            />
+          )}
+
+          {showPeriod && (
+            <>
+              <Controller
+                name="isPeriodDay"
+                control={control}
+                render={({ field }) => (
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={field.value}
+                        disabled={saving}
+                        onChange={(_, checked) => {
+                          field.onChange(checked);
+                          if (!checked) {
+                            setValue('periodFlow', '', { shouldDirty: true });
+                          }
+                          void Promise.resolve().then(() => persistCurrentIfChanged());
+                        }}
+                      />
+                    }
+                    label="Règles aujourd’hui"
+                  />
+                )}
+              />
+
+              {isPeriodDay && (
+                <Controller
+                  name="periodFlow"
+                  control={control}
+                  render={({ field }) => (
+                    <FormControl fullWidth>
+                      <InputLabel id="daily-log-period-flow-label">Intensité du flux</InputLabel>
+                      <Select
+                        {...field}
+                        disabled={saving}
+                        labelId="daily-log-period-flow-label"
+                        label="Intensité du flux"
+                        value={field.value}
+                        onChange={(e) => {
+                          field.onChange(e.target.value);
+                          void Promise.resolve().then(() => persistCurrentIfChanged());
+                        }}
+                      >
+                        <MenuItem value="">
+                          <em>Non renseigné</em>
+                        </MenuItem>
+                        {PERIOD_FLOW_ORDER.map((level) => (
+                          <MenuItem key={level} value={level}>
+                            {PERIOD_FLOW_LABELS[level]}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  )}
+                />
+              )}
+            </>
           )}
 
           <Divider sx={{ mx: -2, borderColor: 'divider' }} />
@@ -275,6 +339,27 @@ export function DailyLogForm({ date, initial, onLogUpdated, onCommentSaved }: Pr
                 multiline
                 minRows={3}
                 placeholder="Comment se sent ton corps aujourd’hui ?"
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end" sx={{ alignSelf: 'flex-start', mt: -0.25 }}>
+                        <Tooltip title="Enregistrer le commentaire">
+                          <span>
+                            <IconButton
+                              type="submit"
+                              color="primary"
+                              disabled={saving || !canSaveComment}
+                              aria-label="Enregistrer le commentaire"
+                              sx={{ p: 0.75 }}
+                            >
+                              <SaveOutlinedIcon sx={{ fontSize: 26 }} />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
               />
             )}
           />
@@ -286,16 +371,6 @@ export function DailyLogForm({ date, initial, onLogUpdated, onCommentSaved }: Pr
             message={successToast ?? ''}
             onClose={() => setSuccessToast(null)}
           />
-
-          <Button
-            type="submit"
-            variant="contained"
-            size="medium"
-            disabled={saving || !canSaveComment}
-            fullWidth
-          >
-            Enregistrer le commentaire
-          </Button>
         </Stack>
       </CardContent>
     </Card>

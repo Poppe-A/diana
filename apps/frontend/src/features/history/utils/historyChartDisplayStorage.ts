@@ -5,6 +5,8 @@ export type HistoryChartDisplayPrefs = {
   showPeriodBands: boolean;
   showAnxietySeries: boolean;
   showSleepSeries: boolean;
+  showRestingHeartRateSeries: boolean;
+  showWeightSeries: boolean;
   showPainDetailsInTooltip: boolean;
 };
 
@@ -17,6 +19,8 @@ const DEFAULT_PREFS: HistoryChartDisplayPrefs = {
   showPeriodBands: false,
   showAnxietySeries: false,
   showSleepSeries: false,
+  showRestingHeartRateSeries: false,
+  showWeightSeries: false,
   showPainDetailsInTooltip: false,
 };
 
@@ -41,6 +45,8 @@ export function readHistoryChartDisplayPrefs(): HistoryChartDisplayPrefs {
       showPeriodBands: Boolean(parsed.showPeriodBands),
       showAnxietySeries: Boolean(parsed.showAnxietySeries),
       showSleepSeries: Boolean(parsed.showSleepSeries),
+      showRestingHeartRateSeries: Boolean(parsed.showRestingHeartRateSeries),
+      showWeightSeries: Boolean(parsed.showWeightSeries),
       showPainDetailsInTooltip: Boolean(parsed.showPainDetailsInTooltip),
     };
   } catch {

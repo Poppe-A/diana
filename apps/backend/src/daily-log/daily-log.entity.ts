@@ -49,6 +49,14 @@ export class DailyLog {
   @Column({ type: 'tinyint', unsigned: true, default: 0 })
   sleepQuality: number;
 
+  /** Fréquence cardiaque au repos (bpm) */
+  @Column({ type: 'smallint', unsigned: true, nullable: true })
+  restingHeartRate: number | null;
+
+  /** Poids en kilogrammes */
+  @Column({ type: 'decimal', precision: 5, scale: 1, nullable: true })
+  weightKg: string | null;
+
   @CreateDateColumn({ type: 'timestamp' })
   createdAt: Date;
 

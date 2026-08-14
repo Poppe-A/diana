@@ -1,4 +1,5 @@
 import { Skeleton, Stack } from '@mui/material';
+import { useAppSelector } from '../../../hooks';
 import type { TodayOnboardingPhase } from '../hooks/useTodayOnboarding';
 import { DailyLogStartPrompt } from './DailyLogStartPrompt';
 import { DailyLogWizard } from './DailyLogWizard';
@@ -24,6 +25,8 @@ export function DashboardTodayOnboarding({
   onWizardComplete,
   onLogUpdated,
 }: Props) {
+  const options = useAppSelector((s) => s.auth.user?.options);
+
   if (loading || phase === 'loading') {
     return (
       <Stack spacing={2}>
@@ -39,7 +42,17 @@ export function DashboardTodayOnboarding({
   }
 
   if (phase === 'wizard') {
-    return <DailyLogWizard date={today} onComplete={onWizardComplete} />;
+    return (
+      <DailyLogWizard
+        date={today}
+        onComplete={onWizardComplete}
+        showPeriodStep={options?.trackPeriod ?? false}
+        showAnxietyStep={options?.trackAnxiety ?? true}
+        showSleepStep={options?.trackSleep ?? true}
+        showHeartRateStep={options?.trackRestingHeartRate ?? true}
+        showWeightStep={options?.trackWeight ?? true}
+      />
+    );
   }
 
   return <DashboardDayPanel date={today} log={log} onLogUpdated={onLogUpdated} />;

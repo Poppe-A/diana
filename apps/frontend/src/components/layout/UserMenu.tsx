@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Avatar, Box, Divider, IconButton, ListItemIcon, Menu, MenuItem, Typography } from '@mui/material';
 import LogoutIcon from '@mui/icons-material/Logout';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { logout } from '../../store/authSlice';
@@ -22,6 +23,11 @@ export function UserMenu() {
     setAnchorEl(null);
     await dispatch(logout());
     navigate('/login');
+  };
+
+  const handleOptions = () => {
+    setAnchorEl(null);
+    navigate('/options');
   };
 
   return (
@@ -48,6 +54,12 @@ export function UserMenu() {
           </Typography>
         </Box>
         <Divider />
+        <MenuItem onClick={handleOptions}>
+          <ListItemIcon>
+            <SettingsOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          Options
+        </MenuItem>
         <MenuItem onClick={handleLogout}>
           <ListItemIcon>
             <LogoutIcon fontSize="small" />

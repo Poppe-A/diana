@@ -76,7 +76,7 @@ export class AuthService {
     }
     const { accessToken, refreshToken } = await this.generateAuthTokens(user.id, user.email);
     this.setAuthCookies(res, accessToken, refreshToken);
-    return { id: user.id, email: user.email };
+    return this.userService.getPublicUser(user.id);
   }
 
   async generateAuthTokens(userId: number, email: string) {
@@ -105,6 +105,6 @@ export class AuthService {
     }
     const { accessToken, refreshToken } = await this.generateAuthTokens(userId, user.email);
     this.setAuthCookies(res, accessToken, refreshToken);
-    return { id: user.id, email: user.email };
+    return this.userService.getPublicUser(userId);
   }
 }

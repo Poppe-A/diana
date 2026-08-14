@@ -10,11 +10,21 @@ type Props = {
   title: string;
   subtitle?: string;
   action?: React.ReactNode;
+  backTo?: string;
+  backLabel?: string;
   maxWidth?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   children: React.ReactNode;
 };
 
-export function AppLayout({ title, subtitle, action, maxWidth = 'sm', children }: Props) {
+export function AppLayout({
+  title,
+  subtitle,
+  action,
+  backTo,
+  backLabel,
+  maxWidth = 'sm',
+  children,
+}: Props) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const user = useAppSelector((s) => s.auth.user);
 
@@ -43,7 +53,13 @@ export function AppLayout({ title, subtitle, action, maxWidth = 'sm', children }
         }}
       >
         <Container maxWidth={maxWidth} sx={{ py: { xs: 2, sm: 4 } }}>
-          <PageHeader title={title} subtitle={subtitle} action={action} />
+          <PageHeader
+            title={title}
+            subtitle={subtitle}
+            action={action}
+            backTo={backTo}
+            backLabel={backLabel}
+          />
           {children}
         </Container>
       </Box>

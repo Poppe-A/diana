@@ -8,6 +8,7 @@ type Props = {
   count: number;
   average: number | null;
   periodDays: number;
+  showPeriodDays?: boolean;
   /** Présent quand les stats reflètent la fenêtre visible du graphe (zoom / défilement). */
   viewportLabel?: { dateFrom: string; dateTo: string };
 };
@@ -39,7 +40,13 @@ function StatBlock({ label, value, color }: { label: string; value: string; colo
   );
 }
 
-export function HistorySummary({ count, average, periodDays, viewportLabel }: Props) {
+export function HistorySummary({
+  count,
+  average,
+  periodDays,
+  showPeriodDays = true,
+  viewportLabel,
+}: Props) {
   const avgColor =
     average === null
       ? undefined
@@ -76,7 +83,9 @@ export function HistorySummary({ count, average, periodDays, viewportLabel }: Pr
           >
             <StatBlock label="Ressenti moyen" value={formatAverage(average)} color={avgColor} />
             <StatBlock label="Jours saisis" value={`${count}`} />
-            <StatBlock label="Jours de règles" value={`${periodDays}`} />
+            {showPeriodDays ? (
+              <StatBlock label="Jours de règles" value={`${periodDays}`} />
+            ) : null}
           </Stack>
         </Stack>
       </CardContent>

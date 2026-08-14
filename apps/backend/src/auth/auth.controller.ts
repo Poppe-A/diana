@@ -59,10 +59,6 @@ export class AuthController {
 
   @Get('me')
   async me(@CurrentUser() user: AuthUser) {
-    const fresh = await this.userService.findById(user.id);
-    if (!fresh) {
-      return null;
-    }
-    return { id: fresh.id, email: fresh.email };
+    return this.userService.getPublicUser(user.id);
   }
 }

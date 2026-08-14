@@ -3,6 +3,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   Max,
@@ -45,6 +46,23 @@ export class UpsertDailyLogDto {
   @Min(0)
   @Max(10)
   sleepQuality?: number;
+
+  /** Fréquence cardiaque au repos (bpm) */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsInt()
+  @Min(30)
+  @Max(220)
+  restingHeartRate?: number | null;
+
+  /** Poids en kilogrammes */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @Transform(({ value }) => (value === '' || value === null || value === undefined ? value : Number(value)))
+  @IsNumber({ maxDecimalPlaces: 1 })
+  @Min(20)
+  @Max(300)
+  weightKg?: number | null;
 
   @ValidateIf((o: UpsertDailyLogDto) => o.isPeriodDay === true)
   @IsOptional()

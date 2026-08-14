@@ -1,8 +1,9 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { api } from '../api/client';
 import { getAxiosErrorMessage } from '../api/errors';
+import type { AuthUser } from '../features/options/types';
 
-export type AuthUser = { id: number; email: string };
+export type { AuthUser };
 
 export const fetchMe = createAsyncThunk('auth/fetchMe', async () => {
   const { data } = await api.get<AuthUser | null>('/auth/me');
@@ -25,7 +26,7 @@ export const register = createAsyncThunk(
   'auth/register',
   async (payload: { email: string; password: string }, { rejectWithValue }) => {
     try {
-      const { data } = await api.post<AuthUser>('/auth/register', payload);
+      const { data } = await api.post<{ id: number; email: string }>('/auth/register', payload);
       return data;
     } catch (e) {
       return rejectWithValue(getAxiosErrorMessage(e));
@@ -47,6 +48,9 @@ const authSlice = createSlice({
   reducers: {
     clearError(state) {
       state.error = null;
+    },
+    setUser(state, action: PayloadAction<AuthUser>) {
+      state.user = action.payload;
     },
   },
   extraReducers: (builder) => {
@@ -82,5 +86,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearError } = authSlice.actions;
+export const { clearError, setUser } = authSlice.actions;
 export default authSlice.reducer;

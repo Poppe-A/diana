@@ -34,6 +34,10 @@ export type DailyLogView = {
   anxietyLevel: number;
   /** 0 = très mauvais … 10 = excellent */
   sleepQuality: number;
+  /** bpm ; null si non renseigné */
+  restingHeartRate: number | null;
+  /** kg ; null si non renseigné */
+  weightKg: number | null;
 };
 
 /** Entrée calendaire renvoyée par GET /daily-logs (plage dense, un jour = une ligne). */
@@ -53,3 +57,9 @@ export const ANXIETY_MAX = 10;
 
 export const SLEEP_QUALITY_MIN = 0;
 export const SLEEP_QUALITY_MAX = 10;
+
+export const RESTING_HEART_RATE_MIN = 30;
+export const RESTING_HEART_RATE_MAX = 220;
+
+export const WEIGHT_KG_MIN = 20;
+export const WEIGHT_KG_MAX = 300;

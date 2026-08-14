@@ -63,6 +63,7 @@ import {
 } from '../utils/historyViewportStats';
 import { CHART_HELP_ZOOM_MIN_POINTS } from './HistoryChartHelpButton';
 import { HistoryChartDisplayMenu } from './HistoryChartDisplayMenu';
+import { RangeSelector } from './RangeSelector';
 
 /** Hauteur max de la zone événements en haut du tracé (part du plot). */
 const EVENT_BAND_MAX_HEIGHT_RATIO = 0.07;
@@ -71,6 +72,7 @@ const EVENT_LANE_MIN_HEIGHT_PX = 2;
 type Props = {
   days: DailyLogHistoryDay[];
   range: RangeKey;
+  onRangeChange: (value: RangeKey) => void;
   events?: UserEventView[];
   /** Rechargement de la période : axes visibles, courbes et bandes masquées. */
   dataLoading?: boolean;
@@ -86,11 +88,24 @@ function scale0To10ChartY(value: number): number {
   return Math.min(10, Math.max(0, value));
 }
 
+/** Projette une métrique physique sur l’axe 0…10 pour visualiser la tendance. */
+function scaleRangeToChartY(value: number, min: number, max: number): number {
+  if (max <= min) return 5;
+  return Math.min(10, Math.max(0, ((value - min) / (max - min)) * 10));
+}
+
+const HEART_RATE_CHART_MIN = 40;
+const HEART_RATE_CHART_MAX = 120;
+const WEIGHT_CHART_FALLBACK_MIN = 40;
+const WEIGHT_CHART_FALLBACK_MAX = 100;
+
 const SLEEP_CHART_COLOR = '#5b21b6';
 /** Vert foncé pour la courbe ressenti (distinct du primary mauve de l’app). */
 const SENSATION_CHART_COLOR = '#15803d';
 /** Ambre clair pour l’anxiété (moins soutenu que warning.main). */
 const ANXIETY_CHART_COLOR = '#fbbf24';
+const HEART_RATE_CHART_COLOR = '#e11d48';
+const WEIGHT_CHART_COLOR = '#0d9488';
 
 /** Épaisseur invisible de la zone cliquable autour de la courbe (SVG stroke). */
 const LINE_HIT_STROKE_PX = 18;
@@ -101,6 +116,7 @@ const SLIDER_STEP = 0.25;
 /** Lissage uniquement vue entièrement dézoomée (curseur « Détail » au minimum). */
 const QUARTER_SMOOTH_WINDOW = 5;
 const YEAR_SMOOTH_WINDOW = 14;
+const THREE_YEAR_SMOOTH_WINDOW = 28;
 /** Au-delà de ce zoom relatif, pas de lissage (données brutes). */
 const SMOOTH_MAX_ZOOM_PROGRESS = 0.01;
 
@@ -126,6 +142,15 @@ function getOverviewSmoothConfig(
   const zoomSpan = MAX_PX_PER_DAY - sliderMinPxPerDay;
   const zoomProgress = zoomSpan <= 0.01 ? 0 : (pxPerDay - sliderMinPxPerDay) / zoomSpan;
   if (zoomProgress > SMOOTH_MAX_ZOOM_PROGRESS) return null;
+
+  if (range === '3y') {
+    return {
+      window: THREE_YEAR_SMOOTH_WINDOW,
+      flatThreshold: 1.3,
+      peakResidualScale: 10,
+      minPeakDelta: 3.2,
+    };
+  }
 
   if (range === '1y') {
     return {
@@ -470,6 +495,8 @@ function LogTooltipBody({
   showPeriodDetails,
   showAnxiety,
   showSleep,
+  showRestingHeartRate,
+  showWeight,
   showEvents,
   showPainDetails,
   dayEvents,
@@ -481,6 +508,8 @@ function LogTooltipBody({
   showPeriodDetails: boolean;
   showAnxiety: boolean;
   showSleep: boolean;
+  showRestingHeartRate: boolean;
+  showWeight: boolean;
   showEvents: boolean;
   showPainDetails: boolean;
   dayEvents: UserEventView[];
@@ -552,6 +581,22 @@ function LogTooltipBody({
           </Box>
         </Typography>
       ) : null}
+      {showRestingHeartRate && row.restingHeartRate !== null ? (
+        <Typography component="div" variant="body2">
+          FC au repos :{' '}
+          <Box component="span" sx={{ color: HEART_RATE_CHART_COLOR, fontWeight: 600 }}>
+            {row.restingHeartRate} bpm
+          </Box>
+        </Typography>
+      ) : null}
+      {showWeight && row.weightKg !== null ? (
+        <Typography component="div" variant="body2">
+          Poids :{' '}
+          <Box component="span" sx={{ color: WEIGHT_CHART_COLOR, fontWeight: 600 }}>
+            {row.weightKg} kg
+          </Box>
+        </Typography>
+      ) : null}
       {showPeriodDetails && row.isPeriodDay ? (
         <>
           <Typography component="div" variant="body2">
@@ -601,6 +646,8 @@ function SensationAxisTooltipContent({
   showPeriodDetails,
   showAnxiety,
   showSleep,
+  showRestingHeartRate,
+  showWeight,
   showEvents,
   showPainDetails,
 }: {
@@ -612,6 +659,8 @@ function SensationAxisTooltipContent({
   showPeriodDetails: boolean;
   showAnxiety: boolean;
   showSleep: boolean;
+  showRestingHeartRate: boolean;
+  showWeight: boolean;
   showEvents: boolean;
   showPainDetails: boolean;
 }) {
@@ -650,6 +699,8 @@ function SensationAxisTooltipContent({
                         showPeriodDetails={showPeriodDetails}
                         showAnxiety={showAnxiety}
                         showSleep={showSleep}
+                        showRestingHeartRate={showRestingHeartRate}
+                        showWeight={showWeight}
                         showEvents={showEvents}
                         showPainDetails={showPainDetails}
                         dayEvents={eventsOnDay(events, day.date)}
@@ -902,6 +953,7 @@ function useMeasuredWidth<T extends HTMLElement>(active: boolean) {
 export function SensationChart({
   days,
   range,
+  onRangeChange,
   events = [],
   dataLoading = false,
   onSelectDate,
@@ -921,13 +973,22 @@ export function SensationChart({
     showPeriodBands,
     showAnxietySeries,
     showSleepSeries,
+    showRestingHeartRateSeries,
+    showWeightSeries,
     showPainDetailsInTooltip,
+    canShowPeriodBands,
+    canShowAnxietySeries,
+    canShowSleepSeries,
+    canShowRestingHeartRateSeries,
+    canShowWeightSeries,
     setShowSensationSeries,
     setShowEventBands,
     setShowUnfilledDayBands,
     setShowPeriodBands,
     setShowAnxietySeries,
     setShowSleepSeries,
+    setShowRestingHeartRateSeries,
+    setShowWeightSeries,
     setShowPainDetailsInTooltip,
   } = useHistoryChartDisplay();
 
@@ -1230,18 +1291,45 @@ export function SensationChart({
       d.filled && d.log ? scale0To10ChartY(d.log.sleepQuality ?? 0) : null,
     );
 
+    const weightValues = days
+      .map((d) => (d.filled && d.log?.weightKg != null ? d.log.weightKg : null))
+      .filter((v): v is number => v !== null);
+    const weightMin =
+      weightValues.length > 0
+        ? Math.min(...weightValues) - 1
+        : WEIGHT_CHART_FALLBACK_MIN;
+    const weightMax =
+      weightValues.length > 0
+        ? Math.max(...weightValues) + 1
+        : WEIGHT_CHART_FALLBACK_MAX;
+
+    const heartRateRaw = days.map((d) =>
+      d.filled && d.log?.restingHeartRate != null
+        ? scaleRangeToChartY(d.log.restingHeartRate, HEART_RATE_CHART_MIN, HEART_RATE_CHART_MAX)
+        : null,
+    );
+    const weightRaw = days.map((d) =>
+      d.filled && d.log?.weightKg != null
+        ? scaleRangeToChartY(d.log.weightKg, weightMin, weightMax)
+        : null,
+    );
+
     const smooth = (values: (number | null)[]) =>
       overviewSmoothConfig ? applyOverviewSmooth(values, overviewSmoothConfig) : values;
 
     const sensation = smooth(sensationRaw);
     const anxietyChartY = smooth(anxietyRaw);
     const sleepChartY = smooth(sleepRaw);
+    const heartRateChartY = smooth(heartRateRaw);
+    const weightChartY = smooth(weightRaw);
 
     return days.map((d, index) => ({
       date: d.date,
       sensation: sensation[index],
       anxietyChartY: anxietyChartY[index],
       sleepChartY: sleepChartY[index],
+      heartRateChartY: heartRateChartY[index],
+      weightChartY: weightChartY[index],
     }));
   }, [days, overviewSmoothConfig]);
 
@@ -1295,6 +1383,30 @@ export function SensationChart({
             },
           ]
         : []),
+      ...(showRestingHeartRateSeries
+        ? [
+            {
+              dataKey: 'heartRateChartY' as const,
+              label: '',
+              showMark: false,
+              color: HEART_RATE_CHART_COLOR,
+              connectNulls: false,
+              curve: lineCurve,
+            },
+          ]
+        : []),
+      ...(showWeightSeries
+        ? [
+            {
+              dataKey: 'weightChartY' as const,
+              label: '',
+              showMark: false,
+              color: WEIGHT_CHART_COLOR,
+              connectNulls: false,
+              curve: lineCurve,
+            },
+          ]
+        : []),
     ];
     if (series.length > 0) return series;
     return [
@@ -1307,7 +1419,15 @@ export function SensationChart({
         curve: lineCurve,
       },
     ];
-  }, [dataLoading, lineCurve, showAnxietySeries, showSensationSeries, showSleepSeries]);
+  }, [
+    dataLoading,
+    lineCurve,
+    showAnxietySeries,
+    showRestingHeartRateSeries,
+    showSensationSeries,
+    showSleepSeries,
+    showWeightSeries,
+  ]);
 
   const targetTicksInViewport = isMobile ? 7 : 10;
   const minPxBetweenTicks = isMobile ? 38 : 46;
@@ -1367,6 +1487,8 @@ export function SensationChart({
             showPeriodDetails={showPeriodBands}
             showAnxiety={showAnxietySeries}
             showSleep={showSleepSeries}
+            showRestingHeartRate={showRestingHeartRateSeries}
+            showWeight={showWeightSeries}
             showEvents={showEventBands}
             showPainDetails={showPainDetailsInTooltip}
           />
@@ -1383,6 +1505,8 @@ export function SensationChart({
     showPeriodBands,
     showAnxietySeries,
     showSleepSeries,
+    showRestingHeartRateSeries,
+    showWeightSeries,
     showPainDetailsInTooltip,
     painsByDate,
     zoneLabelsByCode,
@@ -1422,38 +1546,61 @@ export function SensationChart({
         label: 'Jour de règles',
         checked: showPeriodBands,
         onChange: setShowPeriodBands,
-        visible: true,
+        visible: canShowPeriodBands,
       },
       {
         id: 'anxiety',
         label: 'Anxiété',
         checked: showAnxietySeries,
         onChange: setShowAnxietySeries,
-        visible: true,
+        visible: canShowAnxietySeries,
       },
       {
         id: 'sleep',
         label: 'Sommeil',
         checked: showSleepSeries,
         onChange: setShowSleepSeries,
-        visible: true,
+        visible: canShowSleepSeries,
+      },
+      {
+        id: 'heartRate',
+        label: 'FC au repos',
+        checked: showRestingHeartRateSeries,
+        onChange: setShowRestingHeartRateSeries,
+        visible: canShowRestingHeartRateSeries,
+      },
+      {
+        id: 'weight',
+        label: 'Poids',
+        checked: showWeightSeries,
+        onChange: setShowWeightSeries,
+        visible: canShowWeightSeries,
       },
     ],
     [
+      canShowAnxietySeries,
+      canShowPeriodBands,
+      canShowRestingHeartRateSeries,
+      canShowSleepSeries,
+      canShowWeightSeries,
       events.length,
       showAnxietySeries,
       showEventBands,
       showPeriodBands,
+      showRestingHeartRateSeries,
       showSensationSeries,
       showSleepSeries,
       showUnfilledDayBands,
+      showWeightSeries,
       unfilledDates.length,
       setShowAnxietySeries,
       setShowEventBands,
       setShowPeriodBands,
+      setShowRestingHeartRateSeries,
       setShowSensationSeries,
       setShowSleepSeries,
       setShowUnfilledDayBands,
+      setShowWeightSeries,
     ],
   );
 
@@ -1573,16 +1720,24 @@ export function SensationChart({
         <Box
           sx={{
             display: 'flex',
-            justifyContent: 'flex-start',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1,
             px: 1,
             pt: { xs: 0.5, sm: 0 },
             pb: zoomSliderActive ? 0.5 : 0,
           }}
         >
-          <HistoryChartDisplayMenu
-            options={chartDisplayMenuOptions}
-            footerOptions={chartDisplayFooterOptions}
-          />
+          <Typography variant="subtitle1" fontWeight={700} sx={{ minWidth: 0 }}>
+            Mon historique
+          </Typography>
+          <Stack direction="row" alignItems="center" spacing={1} sx={{ flexShrink: 0 }}>
+            <RangeSelector value={range} onChange={onRangeChange} />
+            <HistoryChartDisplayMenu
+              options={chartDisplayMenuOptions}
+              footerOptions={chartDisplayFooterOptions}
+            />
+          </Stack>
         </Box>
 
         {zoomSliderActive ? (
@@ -1778,6 +1933,22 @@ export function SensationChart({
               <Box sx={{ ...legendSeriesSwatchSx, bgcolor: SLEEP_CHART_COLOR }} />
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
                 Sommeil
+              </Typography>
+            </Stack>
+          ) : null}
+          {showRestingHeartRateSeries ? (
+            <Stack direction="row" alignItems="center" spacing={1}>
+              <Box sx={{ ...legendSeriesSwatchSx, bgcolor: HEART_RATE_CHART_COLOR }} />
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                FC au repos
+              </Typography>
+            </Stack>
+          ) : null}
+          {showWeightSeries ? (
+            <Stack direction="row" alignItems="center" spacing={1}>
+              <Box sx={{ ...legendSeriesSwatchSx, bgcolor: WEIGHT_CHART_COLOR }} />
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                Poids
               </Typography>
             </Stack>
           ) : null}

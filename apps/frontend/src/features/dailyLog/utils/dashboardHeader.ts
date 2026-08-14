@@ -9,7 +9,8 @@ type Params = {
 
 export function getDashboardHeader({ selectedDate, isToday, todayPhase }: Params) {
   const d = dayjs(selectedDate);
-  const title = isToday ? d.format('dddd D MMMM') : d.format('dddd D MMMM YYYY');
+  const raw = isToday ? d.format('dddd D MMMM') : d.format('dddd D MMMM YYYY');
+  const title = raw.charAt(0).toUpperCase() + raw.slice(1);
 
   if (!isToday) {
     return { title, subtitle: 'Mets à jour les données de ce jour' };
