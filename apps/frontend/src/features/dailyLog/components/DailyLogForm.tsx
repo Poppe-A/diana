@@ -26,6 +26,7 @@ import { AutoDismissSnackbar } from '../../../components/AutoDismissSnackbar';
 import { AnxietySlider } from './AnxietySlider';
 import { SleepSlider } from './SleepSlider';
 import { SensationSlider } from './SensationSlider';
+import { MetricLevelSlider } from './MetricLevelSlider';
 import {
   ANXIETY_MAX,
   ANXIETY_MIN,
@@ -67,8 +68,9 @@ const schema: yup.ObjectSchema<Form> = yup
     comment: yup.string().default(''),
     isPeriodDay: yup.boolean().required(),
     periodFlow: yup.mixed<'' | PeriodFlowLevel>().oneOf(PERIOD_FLOW_FORM_VALUES).default(''),
+    metricValues: yup.object().required(),
   })
-  .required();
+  .required() as yup.ObjectSchema<Form>;
 
 function formSnapshot(values: Form): string {
   return JSON.stringify({
@@ -80,6 +82,7 @@ function formSnapshot(values: Form): string {
     comment: values.comment,
     isPeriodDay: values.isPeriodDay,
     periodFlow: values.periodFlow,
+    metricValues: values.metricValues,
   });
 }
 
@@ -94,6 +97,8 @@ type Props = {
 
 export function DailyLogForm({ date, initial, onLogUpdated, onCommentSaved }: Props) {
   const options = useAppSelector((s) => s.auth.user?.options);
+  const metrics = useAppSelector((s) => s.auth.user?.metrics ?? []);
+  const enabledMetrics = metrics.filter((metric) => metric.enabled);
   const showAnxiety = options?.trackAnxiety ?? true;
   const showSleep = options?.trackSleep ?? true;
   const showHeartRate = options?.trackRestingHeartRate ?? true;
@@ -129,6 +134,7 @@ export function DailyLogForm({ date, initial, onLogUpdated, onCommentSaved }: Pr
 
   const isPeriodDay = useWatch({ control, name: 'isPeriodDay' });
   const commentValue = useWatch({ control, name: 'comment' });
+  const metricValuesWatch = useWatch({ control, name: 'metricValues' });
 
   useEffect(() => {
     if (isDirty) setSuccessToast(null);
@@ -138,7 +144,7 @@ export function DailyLogForm({ date, initial, onLogUpdated, onCommentSaved }: Pr
     async (values: Form, options: { afterComment?: boolean }) => {
       setError(null);
       try {
-        const saved = await saveDailyLog(date, draftToSavePayload(values));
+        const saved = await saveDailyLog(date, draftToSavePayload(values, metrics));
         const synced = draftFromLog(saved);
         setSuccessToast(`Enregistré à ${new Date().toLocaleTimeString('fr-FR')}.`);
         lastSavedSnapshotRef.current = formSnapshot(synced);
@@ -151,7 +157,7 @@ export function DailyLogForm({ date, initial, onLogUpdated, onCommentSaved }: Pr
         setError('Impossible d’enregistrer pour le moment. Réessaie plus tard.');
       }
     },
-    [date, onCommentSaved, onLogUpdated, reset],
+    [date, metrics, onCommentSaved, onLogUpdated, reset],
   );
 
   const persistCurrentIfChanged = useCallback(async () => {
@@ -267,6 +273,23 @@ export function DailyLogForm({ date, initial, onLogUpdated, onCommentSaved }: Pr
               )}
             />
           )}
+
+          {enabledMetrics.map((metric) => (
+            <Box key={metric.id}>
+              <Typography variant="h6">{metric.name}</Typography>
+              <MetricLevelSlider
+                value={metricValuesWatch?.[metric.id] ?? 0}
+                onChange={(level) =>
+                  setValue(
+                    'metricValues',
+                    { ...getValues('metricValues'), [metric.id]: level },
+                    { shouldDirty: true },
+                  )
+                }
+                onChangeCommitted={() => void persistCurrentIfChanged()}
+              />
+            </Box>
+          ))}
 
           {showPeriod && (
             <>

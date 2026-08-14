@@ -38,6 +38,12 @@ export type DailyLogView = {
   restingHeartRate: number | null;
   /** kg ; null si non renseigné */
   weightKg: number | null;
+  metricValues: UserMetricValueView[];
+};
+
+export type UserMetricValueView = {
+  metricId: number;
+  level: number;
 };
 
 /** Entrée calendaire renvoyée par GET /daily-logs (plage dense, un jour = une ligne). */
@@ -63,3 +69,6 @@ export const RESTING_HEART_RATE_MAX = 220;
 
 export const WEIGHT_KG_MIN = 20;
 export const WEIGHT_KG_MAX = 300;
+
+export const METRIC_LEVEL_MIN = 0;
+export const METRIC_LEVEL_MAX = 10;

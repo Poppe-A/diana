@@ -9,6 +9,8 @@ import { DailyLog } from './daily-log.entity';
 import { UpsertDailyLogDto } from './dto/upsert-daily-log.dto';
 import { CryptoService } from '../crypto/crypto.service';
 import { isPeriodFlowLevel, PeriodFlowLevel } from './period-flow-level.enum';
+import { UserMetricService } from '../user-metric/user-metric.service';
+import { UserMetricValueView } from '../user-metric/user-metric.types';
 
 export type DailyLogView = {
   id: number;
@@ -21,6 +23,7 @@ export type DailyLogView = {
   sleepQuality: number;
   restingHeartRate: number | null;
   weightKg: number | null;
+  metricValues: UserMetricValueView[];
 };
 
 /** Une entrée par jour calendaire ; `log` est null si non renseigné. */
@@ -48,6 +51,7 @@ export class DailyLogService {
     @InjectRepository(DailyLog)
     private readonly repo: Repository<DailyLog>,
     private readonly crypto: CryptoService,
+    private readonly metrics: UserMetricService,
   ) {}
 
   private formatDate(value: string | Date): string {
@@ -106,7 +110,7 @@ export class DailyLogService {
     return Math.round(n * 10) / 10;
   }
 
-  private toView(row: DailyLog): DailyLogView {
+  private toView(row: DailyLog, metricValues: UserMetricValueView[] = []): DailyLogView {
     const decryptedComment = row.comment ? this.crypto.decryptText(row.comment) : null;
     return {
       id: row.id,
@@ -119,6 +123,7 @@ export class DailyLogService {
       sleepQuality: row.sleepQuality ?? 0,
       restingHeartRate: row.restingHeartRate ?? null,
       weightKg: this.normalizeWeightKg(row.weightKg),
+      metricValues,
     };
   }
 
@@ -126,10 +131,13 @@ export class DailyLogService {
     if (from > to) {
       throw new BadRequestException('from must be before or equal to to');
     }
-    const rows = await this.repo.find({
-      where: { userId, date: Between(from, to) },
-      order: { date: 'ASC' },
-    });
+    const [rows, valuesByDate] = await Promise.all([
+      this.repo.find({
+        where: { userId, date: Between(from, to) },
+        order: { date: 'ASC' },
+      }),
+      this.metrics.findValuesInRange(userId, from, to),
+    ]);
     const logByDate = new Map(rows.map((row) => [this.formatDate(row.date as unknown as string), row]));
 
     return listDatesInclusive(from, to).map((date) => {
@@ -137,13 +145,15 @@ export class DailyLogService {
       if (!row) {
         return { date, filled: false, log: null };
       }
-      return { date, filled: true, log: this.toView(row) };
+      return { date, filled: true, log: this.toView(row, valuesByDate.get(date) ?? []) };
     });
   }
 
   async findByDate(userId: number, date: string): Promise<DailyLogView | null> {
     const row = await this.repo.findOne({ where: { userId, date } });
-    return row ? this.toView(row) : null;
+    if (!row) return null;
+    const metricValues = await this.metrics.findValuesForDate(userId, date);
+    return this.toView(row, metricValues);
   }
 
   async findByDateValidated(userId: number, date: string): Promise<DailyLogView | null> {
@@ -179,7 +189,7 @@ export class DailyLogService {
         existing.weightKg = dto.weightKg === null ? null : String(dto.weightKg);
       }
       const saved = await this.repo.save(existing);
-      return this.toView(saved);
+      return this.toViewWithMetricValues(userId, date, saved, dto.metricValues);
     }
     const created = this.repo.create({
       userId,
@@ -194,6 +204,19 @@ export class DailyLogService {
       weightKg: dto.weightKg === undefined || dto.weightKg === null ? null : String(dto.weightKg),
     });
     const saved = await this.repo.save(created);
-    return this.toView(saved);
+    return this.toViewWithMetricValues(userId, date, saved, dto.metricValues);
+  }
+
+  private async toViewWithMetricValues(
+    userId: number,
+    date: string,
+    row: DailyLog,
+    metricValues: UpsertDailyLogDto['metricValues'],
+  ): Promise<DailyLogView> {
+    const values =
+      metricValues !== undefined
+        ? await this.metrics.upsertValues(userId, date, metricValues)
+        : await this.metrics.findValuesForDate(userId, date);
+    return this.toView(row, values);
   }
 }

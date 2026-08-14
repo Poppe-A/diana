@@ -1,5 +1,6 @@
 import type { SaveDailyLogPayload } from './api';
-import type { DailyLogView, PeriodFlowLevel } from './types';
+import type { DailyLogView, PeriodFlowLevel, UserMetricValueView } from './types';
+import type { UserMetric } from '../options/types';
 
 export type DailyLogDraft = {
   sensation: number;
@@ -10,6 +11,7 @@ export type DailyLogDraft = {
   comment: string;
   isPeriodDay: boolean;
   periodFlow: '' | PeriodFlowLevel;
+  metricValues: Record<number, number>;
 };
 
 export const EMPTY_DAILY_LOG_DRAFT: DailyLogDraft = {
@@ -21,10 +23,31 @@ export const EMPTY_DAILY_LOG_DRAFT: DailyLogDraft = {
   comment: '',
   isPeriodDay: false,
   periodFlow: '',
+  metricValues: {},
 };
 
+function metricValuesFromLog(log: DailyLogView | null | undefined): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const value of log?.metricValues ?? []) {
+    out[value.metricId] = value.level;
+  }
+  return out;
+}
+
+export function metricValuesToPayload(
+  metricValues: Record<number, number>,
+  metrics: UserMetric[] | undefined,
+): UserMetricValueView[] | undefined {
+  const enabled = (metrics ?? []).filter((metric) => metric.enabled);
+  if (enabled.length === 0) return undefined;
+  return enabled.map((metric) => ({
+    metricId: metric.id,
+    level: metricValues[metric.id] ?? 0,
+  }));
+}
+
 export function draftFromLog(log: DailyLogView | null | undefined): DailyLogDraft {
-  if (!log) return { ...EMPTY_DAILY_LOG_DRAFT };
+  if (!log) return { ...EMPTY_DAILY_LOG_DRAFT, metricValues: {} };
   return {
     sensation: log.sensation,
     anxietyLevel: log.anxietyLevel ?? 0,
@@ -34,10 +57,14 @@ export function draftFromLog(log: DailyLogView | null | undefined): DailyLogDraf
     comment: log.comment ?? '',
     isPeriodDay: log.isPeriodDay,
     periodFlow: log.periodFlow ?? '',
+    metricValues: metricValuesFromLog(log),
   };
 }
 
-export function draftToSavePayload(draft: DailyLogDraft): SaveDailyLogPayload {
+export function draftToSavePayload(
+  draft: DailyLogDraft,
+  metrics?: UserMetric[],
+): SaveDailyLogPayload {
   return {
     sensation: draft.sensation,
     anxietyLevel: draft.anxietyLevel,
@@ -47,6 +74,7 @@ export function draftToSavePayload(draft: DailyLogDraft): SaveDailyLogPayload {
     comment: draft.comment || undefined,
     isPeriodDay: draft.isPeriodDay,
     ...(draft.isPeriodDay && draft.periodFlow ? { periodFlow: draft.periodFlow } : {}),
+    metricValues: metricValuesToPayload(draft.metricValues, metrics),
   };
 }
 
@@ -56,6 +84,7 @@ const WIZARD_SAVE_STEPS = [
   'sleep',
   'heartRate',
   'weight',
+  'customMetrics',
   'period',
   'comment',
 ] as const;
@@ -69,6 +98,7 @@ function wizardStepReached(completedStep: WizardSaveStep, target: WizardSaveStep
 export function draftToWizardSavePayload(
   completedStep: WizardSaveStep,
   draft: DailyLogDraft,
+  metrics?: UserMetric[],
 ): SaveDailyLogPayload {
   const payload: SaveDailyLogPayload = {
     sensation: draft.sensation,
@@ -93,6 +123,9 @@ export function draftToWizardSavePayload(
   }
   if (wizardStepReached(completedStep, 'weight')) {
     payload.weightKg = draft.weightKg;
+  }
+  if (wizardStepReached(completedStep, 'customMetrics')) {
+    payload.metricValues = metricValuesToPayload(draft.metricValues, metrics);
   }
 
   return payload;

@@ -1,5 +1,5 @@
 import { api } from '../../api/client';
-import type { DailyLogHistoryDay, DailyLogView, PeriodFlowLevel } from './types';
+import type { DailyLogHistoryDay, DailyLogView, PeriodFlowLevel, UserMetricValueView } from './types';
 
 export type SaveDailyLogPayload = {
   sensation: number;
@@ -10,6 +10,7 @@ export type SaveDailyLogPayload = {
   sleepQuality?: number;
   restingHeartRate?: number | null;
   weightKg?: number | null;
+  metricValues?: UserMetricValueView[];
 };
 
 export async function fetchTodayLog(): Promise<DailyLogView | null> {

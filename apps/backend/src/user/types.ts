@@ -1,3 +1,4 @@
+import { PublicUserMetric } from '../user-metric/user-metric.types';
 import { UserSex } from './user-sex.enum';
 
 export type PublicUserProfile = {
@@ -20,4 +21,5 @@ export type PublicUser = {
   email: string;
   profile: PublicUserProfile;
   options: PublicUserOptions;
+  metrics: PublicUserMetric[];
 };

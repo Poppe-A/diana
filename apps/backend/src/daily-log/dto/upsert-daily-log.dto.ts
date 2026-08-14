@@ -1,5 +1,7 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -9,8 +11,11 @@ import {
   Max,
   Min,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import { PeriodFlowLevel } from '../period-flow-level.enum';
+import { UpsertUserMetricValueDto } from '../../user-metric/dto/upsert-user-metric-value.dto';
+import { MAX_USER_METRICS } from '../../user-metric/user-metric.types';
 
 const PERIOD_FLOW_LEVEL_NUMBERS: PeriodFlowLevel[] = [
   PeriodFlowLevel.VeryLight,
@@ -70,4 +75,11 @@ export class UpsertDailyLogDto {
   @IsInt()
   @IsIn(PERIOD_FLOW_LEVEL_NUMBERS)
   periodFlow?: PeriodFlowLevel;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_USER_METRICS)
+  @ValidateNested({ each: true })
+  @Type(() => UpsertUserMetricValueDto)
+  metricValues?: UpsertUserMetricValueDto[];
 }

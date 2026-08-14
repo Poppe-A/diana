@@ -7,6 +7,8 @@ import { UserOptions } from './user-options.entity';
 import { UpdateUserProfileDto } from './dto/update-user-profile.dto';
 import { UpdateUserOptionsDto } from './dto/update-user-options.dto';
 import type { PublicUser } from './types';
+import { UserMetricService } from '../user-metric/user-metric.service';
+import { PublicUserMetric } from '../user-metric/user-metric.types';
 
 @Injectable()
 export class UserService {
@@ -17,6 +19,7 @@ export class UserService {
     private readonly profileRepository: Repository<UserProfile>,
     @InjectRepository(UserOptions)
     private readonly optionsRepository: Repository<UserOptions>,
+    private readonly metrics: UserMetricService,
   ) {}
 
   findByEmail(email: string, withPassword = false): Promise<User | null> {
@@ -53,17 +56,11 @@ export class UserService {
   async getPublicUser(userId: number): Promise<PublicUser | null> {
     const user = await this.findById(userId);
     if (!user) return null;
-
-    const { profile, options } = await this.ensureProfileAndOptions(userId);
-    return this.toPublicUser(user, profile, options);
+    return this.buildPublicUser(user);
   }
 
   async updateProfile(userId: number, dto: UpdateUserProfileDto): Promise<PublicUser> {
-    const user = await this.findById(userId);
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
+    const user = await this.requireUser(userId);
     const { profile, options } = await this.ensureProfileAndOptions(userId);
 
     if (dto.firstName !== undefined) {
@@ -82,17 +79,13 @@ export class UserService {
       await this.optionsRepository.save(options);
     }
 
-    const savedProfile = await this.profileRepository.save(profile);
-    return this.toPublicUser(user, savedProfile, options);
+    await this.profileRepository.save(profile);
+    return this.buildPublicUser(user);
   }
 
   async updateOptions(userId: number, dto: UpdateUserOptionsDto): Promise<PublicUser> {
-    const user = await this.findById(userId);
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    const { profile, options } = await this.ensureProfileAndOptions(userId);
+    const user = await this.requireUser(userId);
+    const { options } = await this.ensureProfileAndOptions(userId);
 
     if (dto.trackPeriod !== undefined) {
       options.trackPeriod = dto.trackPeriod;
@@ -110,11 +103,32 @@ export class UserService {
       options.trackWeight = dto.trackWeight;
     }
 
-    const savedOptions = await this.optionsRepository.save(options);
-    return this.toPublicUser(user, profile, savedOptions);
+    await this.optionsRepository.save(options);
+    return this.buildPublicUser(user);
   }
 
-  toPublicUser(user: User, profile: UserProfile, options: UserOptions): PublicUser {
+  async createMetric(userId: number, name: string): Promise<PublicUser> {
+    await this.metrics.create(userId, name);
+    const user = await this.requireUser(userId);
+    return this.buildPublicUser(user);
+  }
+
+  async updateMetricEnabled(
+    userId: number,
+    metricId: number,
+    enabled: boolean,
+  ): Promise<PublicUser> {
+    await this.metrics.updateEnabled(userId, metricId, enabled);
+    const user = await this.requireUser(userId);
+    return this.buildPublicUser(user);
+  }
+
+  toPublicUser(
+    user: User,
+    profile: UserProfile,
+    options: UserOptions,
+    metrics: PublicUserMetric[],
+  ): PublicUser {
     return {
       id: user.id,
       email: user.email,
@@ -131,7 +145,22 @@ export class UserService {
         trackRestingHeartRate: options.trackRestingHeartRate,
         trackWeight: options.trackWeight,
       },
+      metrics,
     };
+  }
+
+  private async requireUser(userId: number): Promise<User> {
+    const user = await this.findById(userId);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    return user;
+  }
+
+  private async buildPublicUser(user: User): Promise<PublicUser> {
+    const { profile, options } = await this.ensureProfileAndOptions(user.id);
+    const metrics = await this.metrics.list(user.id);
+    return this.toPublicUser(user, profile, options, metrics);
   }
 
   private async ensureProfileAndOptions(

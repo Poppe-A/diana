@@ -2,17 +2,25 @@ import {
   createContext,
   useCallback,
   useContext,
+  useMemo,
   useState,
   type ReactNode,
 } from 'react';
 import { useAppSelector } from '../../../hooks';
+import type { UserMetric } from '../../options/types';
 import {
   readHistoryChartDisplayPrefs,
   writeHistoryChartDisplayPrefs,
   type HistoryChartDisplayPrefs,
 } from '../utils/historyChartDisplayStorage';
 
-type PrefKey = keyof HistoryChartDisplayPrefs;
+type PrefKey = Exclude<keyof HistoryChartDisplayPrefs, 'showCustomMetricSeries'>;
+
+export type HistoryCustomMetricDisplay = {
+  id: number;
+  name: string;
+  shown: boolean;
+};
 
 export type HistoryChartDisplayValue = {
   showSensationSeries: boolean;
@@ -24,6 +32,7 @@ export type HistoryChartDisplayValue = {
   showRestingHeartRateSeries: boolean;
   showWeightSeries: boolean;
   showPainDetailsInTooltip: boolean;
+  customMetrics: HistoryCustomMetricDisplay[];
   canShowPeriodBands: boolean;
   canShowAnxietySeries: boolean;
   canShowSleepSeries: boolean;
@@ -38,12 +47,14 @@ export type HistoryChartDisplayValue = {
   setShowRestingHeartRateSeries: (value: boolean) => void;
   setShowWeightSeries: (value: boolean) => void;
   setShowPainDetailsInTooltip: (value: boolean) => void;
+  setShowCustomMetricSeries: (metricId: number, value: boolean) => void;
 };
 
 const HistoryChartDisplayContext = createContext<HistoryChartDisplayValue | null>(null);
 
 function useHistoryChartDisplayState(): HistoryChartDisplayValue {
   const userOptions = useAppSelector((s) => s.auth.user?.options);
+  const userMetrics = useAppSelector((s) => s.auth.user?.metrics ?? []);
   const canShowPeriodBands = userOptions?.trackPeriod ?? false;
   const canShowAnxietySeries = userOptions?.trackAnxiety ?? true;
   const canShowSleepSeries = userOptions?.trackSleep ?? true;
@@ -60,6 +71,32 @@ function useHistoryChartDisplayState(): HistoryChartDisplayValue {
     });
   }, []);
 
+  const setShowCustomMetricSeries = useCallback((metricId: number, value: boolean) => {
+    setPrefs((current) => {
+      const next = {
+        ...current,
+        showCustomMetricSeries: {
+          ...current.showCustomMetricSeries,
+          [String(metricId)]: value,
+        },
+      };
+      writeHistoryChartDisplayPrefs(next);
+      return next;
+    });
+  }, []);
+
+  const customMetrics = useMemo<HistoryCustomMetricDisplay[]>(
+    () =>
+      userMetrics
+        .filter((metric: UserMetric) => metric.enabled)
+        .map((metric) => ({
+          id: metric.id,
+          name: metric.name,
+          shown: prefs.showCustomMetricSeries[String(metric.id)] !== false,
+        })),
+    [prefs.showCustomMetricSeries, userMetrics],
+  );
+
   return {
     showSensationSeries: prefs.showSensationSeries,
     showEventBands: prefs.showEventBands,
@@ -71,6 +108,7 @@ function useHistoryChartDisplayState(): HistoryChartDisplayValue {
       canShowRestingHeartRateSeries && prefs.showRestingHeartRateSeries,
     showWeightSeries: canShowWeightSeries && prefs.showWeightSeries,
     showPainDetailsInTooltip: prefs.showPainDetailsInTooltip,
+    customMetrics,
     canShowPeriodBands,
     canShowAnxietySeries,
     canShowSleepSeries,
@@ -86,6 +124,7 @@ function useHistoryChartDisplayState(): HistoryChartDisplayValue {
       setPref('showRestingHeartRateSeries', value),
     setShowWeightSeries: (value: boolean) => setPref('showWeightSeries', value),
     setShowPainDetailsInTooltip: (value: boolean) => setPref('showPainDetailsInTooltip', value),
+    setShowCustomMetricSeries,
   };
 }
 

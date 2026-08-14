@@ -11,6 +11,7 @@ import { AppLayout } from '../../components/layout/AppLayout';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { setUser } from '../../store/authSlice';
 import { updateOptions } from './api';
+import { CustomMetricsOptionsSection } from './CustomMetricsOptionsSection';
 import type { UpdateUserOptionsPayload } from './types';
 
 export function DailyFormOptionsPage() {
@@ -22,6 +23,8 @@ export function DailyFormOptionsPage() {
   if (!user) return null;
 
   const options = user.options;
+  const metrics = user.metrics ?? [];
+  const savingBuiltIn = savingKey !== null;
 
   const toggle = async (key: keyof UpdateUserOptionsPayload, checked: boolean) => {
     setError(null);
@@ -43,64 +46,68 @@ export function DailyFormOptionsPage() {
       backTo="/options"
       backLabel="Retour aux options"
     >
-      <Card variant="outlined">
-        <CardContent>
-          <Stack spacing={1}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={options.trackPeriod}
-                  disabled={savingKey !== null}
-                  onChange={(_, checked) => void toggle('trackPeriod', checked)}
-                />
-              }
-              label="Cycle menstruel"
-            />
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={options.trackAnxiety}
-                  disabled={savingKey !== null}
-                  onChange={(_, checked) => void toggle('trackAnxiety', checked)}
-                />
-              }
-              label="Anxiété"
-            />
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={options.trackSleep}
-                  disabled={savingKey !== null}
-                  onChange={(_, checked) => void toggle('trackSleep', checked)}
-                />
-              }
-              label="Sommeil"
-            />
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={options.trackRestingHeartRate}
-                  disabled={savingKey !== null}
-                  onChange={(_, checked) => void toggle('trackRestingHeartRate', checked)}
-                />
-              }
-              label="Fréquence cardiaque au repos"
-            />
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={options.trackWeight}
-                  disabled={savingKey !== null}
-                  onChange={(_, checked) => void toggle('trackWeight', checked)}
-                />
-              }
-              label="Poids"
-            />
+      <Stack spacing={2}>
+        <Card variant="outlined">
+          <CardContent>
+            <Stack spacing={1}>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={options.trackPeriod}
+                    disabled={savingBuiltIn}
+                    onChange={(_, checked) => void toggle('trackPeriod', checked)}
+                  />
+                }
+                label="Cycle menstruel"
+              />
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={options.trackAnxiety}
+                    disabled={savingBuiltIn}
+                    onChange={(_, checked) => void toggle('trackAnxiety', checked)}
+                  />
+                }
+                label="Anxiété"
+              />
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={options.trackSleep}
+                    disabled={savingBuiltIn}
+                    onChange={(_, checked) => void toggle('trackSleep', checked)}
+                  />
+                }
+                label="Sommeil"
+              />
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={options.trackRestingHeartRate}
+                    disabled={savingBuiltIn}
+                    onChange={(_, checked) => void toggle('trackRestingHeartRate', checked)}
+                  />
+                }
+                label="Fréquence cardiaque au repos"
+              />
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={options.trackWeight}
+                    disabled={savingBuiltIn}
+                    onChange={(_, checked) => void toggle('trackWeight', checked)}
+                  />
+                }
+                label="Poids"
+              />
 
-            {error && <Alert severity="error">{error}</Alert>}
-          </Stack>
-        </CardContent>
-      </Card>
+              {error && <Alert severity="error">{error}</Alert>}
+            </Stack>
+          </CardContent>
+        </Card>
+
+        <CustomMetricsOptionsSection metrics={metrics} disabled={savingBuiltIn} />
+      </Stack>
     </AppLayout>
   );
 }

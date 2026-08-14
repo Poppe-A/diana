@@ -25,6 +25,7 @@ type DisplayOption = {
 
 type Props = {
   options: DisplayOption[];
+  sectionOptions?: DisplayOption[];
   footerOptions?: DisplayOption[];
 };
 
@@ -46,12 +47,17 @@ function renderOptionItems(items: DisplayOption[]) {
   ));
 }
 
-export function HistoryChartDisplayMenu({ options, footerOptions = [] }: Props) {
+export function HistoryChartDisplayMenu({
+  options,
+  sectionOptions = [],
+  footerOptions = [],
+}: Props) {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
   const visibleOptions = options.filter((o) => o.visible);
+  const visibleSection = sectionOptions.filter((o) => o.visible);
   const visibleFooter = footerOptions.filter((o) => o.visible);
-  const allVisible = [...visibleOptions, ...visibleFooter];
+  const allVisible = [...visibleOptions, ...visibleSection, ...visibleFooter];
 
   if (allVisible.length === 0) return null;
 
@@ -95,6 +101,10 @@ export function HistoryChartDisplayMenu({ options, footerOptions = [] }: Props) 
           </Typography>
         </MenuItem>
         {renderOptionItems(visibleOptions)}
+        {visibleSection.length > 0 ? (
+          <Divider key="chart-display-section-divider" sx={{ my: 0.5 }} />
+        ) : null}
+        {visibleSection.length > 0 ? renderOptionItems(visibleSection) : null}
         {visibleFooter.length > 0 ? (
           <Divider key="chart-display-footer-divider" sx={{ my: 0.5 }} />
         ) : null}

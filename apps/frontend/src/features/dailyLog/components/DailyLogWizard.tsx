@@ -34,6 +34,8 @@ import { SensationSlider } from './SensationSlider';
 import { SleepSlider } from './SleepSlider';
 import { WeightField } from './WeightField';
 import { WizardPeriodStep } from './WizardPeriodStep';
+import { MetricLevelSlider } from './MetricLevelSlider';
+import { useAppSelector } from '../../../hooks';
 
 const STEPS = [
   'sensation',
@@ -41,6 +43,7 @@ const STEPS = [
   'sleep',
   'heartRate',
   'weight',
+  'customMetrics',
   'period',
   'pains',
   'comment',
@@ -53,6 +56,7 @@ const STEP_LABELS: Record<Step, string> = {
   sleep: 'Sommeil',
   heartRate: 'Fréquence cardiaque au repos',
   weight: 'Poids',
+  customMetrics: 'Données personnalisées',
   period: 'Règles',
   pains: 'Douleurs physiques',
   comment: 'Commentaire',
@@ -64,6 +68,7 @@ type DailyFormVisibility = {
   showSleepStep?: boolean;
   showHeartRateStep?: boolean;
   showWeightStep?: boolean;
+  showCustomMetricsStep?: boolean;
 };
 
 type Props = {
@@ -85,6 +90,7 @@ function buildActiveSteps({
   showSleepStep,
   showHeartRateStep,
   showWeightStep,
+  showCustomMetricsStep,
 }: Required<DailyFormVisibility>): Step[] {
   return STEPS.filter((step) => {
     if (step === 'period') return showPeriodStep;
@@ -92,6 +98,7 @@ function buildActiveSteps({
     if (step === 'sleep') return showSleepStep;
     if (step === 'heartRate') return showHeartRateStep;
     if (step === 'weight') return showWeightStep;
+    if (step === 'customMetrics') return showCustomMetricsStep;
     return true;
   });
 }
@@ -114,7 +121,14 @@ export function DailyLogWizard({
   showSleepStep = true,
   showHeartRateStep = true,
   showWeightStep = true,
+  showCustomMetricsStep,
 }: Props) {
+  const metrics = useAppSelector((s) => s.auth.user?.metrics ?? []);
+  const enabledMetrics = useMemo(
+    () => metrics.filter((metric) => metric.enabled),
+    [metrics],
+  );
+  const includeCustomMetrics = showCustomMetricsStep ?? enabledMetrics.length > 0;
   const activeSteps = useMemo(
     () =>
       buildActiveSteps({
@@ -123,8 +137,16 @@ export function DailyLogWizard({
         showSleepStep,
         showHeartRateStep,
         showWeightStep,
+        showCustomMetricsStep: includeCustomMetrics,
       }),
-    [showPeriodStep, showAnxietyStep, showSleepStep, showHeartRateStep, showWeightStep],
+    [
+      showPeriodStep,
+      showAnxietyStep,
+      showSleepStep,
+      showHeartRateStep,
+      showWeightStep,
+      includeCustomMetrics,
+    ],
   );
   const [stepIndex, setStepIndex] = useState(0);
   const [maxSavedStepIndex, setMaxSavedStepIndex] = useState(-1);
@@ -137,6 +159,7 @@ export function DailyLogWizard({
     comment: '',
     isPeriodDay: false,
     periodFlow: '',
+    metricValues: {},
   });
   const [periodAnswered, setPeriodAnswered] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -167,8 +190,8 @@ export function DailyLogWizard({
       const saved = await saveDailyLog(
         date,
         useFullPayload
-          ? draftToSavePayload(nextDraft)
-          : draftToWizardSavePayload(completedStep, nextDraft),
+          ? draftToSavePayload(nextDraft, metrics)
+          : draftToWizardSavePayload(completedStep, nextDraft, metrics),
       );
       setDraft(draftFromLog(saved));
       setMaxSavedStepIndex((prev) => Math.max(prev, completedIndex));
@@ -366,6 +389,31 @@ export function DailyLogWizard({
                   value={draft.weightKg}
                   onChange={(weightKg) => updateDraft({ weightKg })}
                 />
+              </Stack>
+            )}
+            {step === 'customMetrics' && (
+              <Stack spacing={3}>
+                <Typography variant="body2" color="text.secondary">
+                  Note chaque suivi de 0 (faible) à 10 (élevé).
+                </Typography>
+                {enabledMetrics.map((metric) => (
+                  <Stack key={metric.id} spacing={1}>
+                    <Typography variant="subtitle1" fontWeight={600}>
+                      {metric.name}
+                    </Typography>
+                    <MetricLevelSlider
+                      value={draft.metricValues[metric.id] ?? 0}
+                      onChange={(level) =>
+                        updateDraft({
+                          metricValues: {
+                            ...draft.metricValues,
+                            [metric.id]: level,
+                          },
+                        })
+                      }
+                    />
+                  </Stack>
+                ))}
               </Stack>
             )}
           </Box>

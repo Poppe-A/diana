@@ -8,6 +8,8 @@ export type HistoryChartDisplayPrefs = {
   showRestingHeartRateSeries: boolean;
   showWeightSeries: boolean;
   showPainDetailsInTooltip: boolean;
+  /** id métrique → visible. Absent = visible (défaut). */
+  showCustomMetricSeries: Record<string, boolean>;
 };
 
 const STORAGE_KEY = 'diana:historyChart:display';
@@ -22,6 +24,7 @@ const DEFAULT_PREFS: HistoryChartDisplayPrefs = {
   showRestingHeartRateSeries: false,
   showWeightSeries: false,
   showPainDetailsInTooltip: false,
+  showCustomMetricSeries: {},
 };
 
 export function readHistoryChartDisplayPrefs(): HistoryChartDisplayPrefs {
@@ -48,10 +51,18 @@ export function readHistoryChartDisplayPrefs(): HistoryChartDisplayPrefs {
       showRestingHeartRateSeries: Boolean(parsed.showRestingHeartRateSeries),
       showWeightSeries: Boolean(parsed.showWeightSeries),
       showPainDetailsInTooltip: Boolean(parsed.showPainDetailsInTooltip),
+      showCustomMetricSeries: readCustomMetricSeriesPrefs(parsed.showCustomMetricSeries),
     };
   } catch {
     return { ...DEFAULT_PREFS };
   }
+}
+
+function readCustomMetricSeriesPrefs(value: unknown): Record<string, boolean> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([id, shown]) => [id, Boolean(shown)]),
+  );
 }
 
 export function writeHistoryChartDisplayPrefs(prefs: HistoryChartDisplayPrefs): void {

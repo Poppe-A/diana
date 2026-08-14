@@ -10,6 +10,7 @@ export function isSubstantiveDailyLog(log: DailyLogView | null): boolean {
     log.restingHeartRate !== null ||
     log.weightKg !== null ||
     log.isPeriodDay ||
-    Boolean(log.comment?.trim())
+    Boolean(log.comment?.trim()) ||
+    (log.metricValues ?? []).some((value) => value.level !== 0)
   );
 }

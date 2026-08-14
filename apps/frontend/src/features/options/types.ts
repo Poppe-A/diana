@@ -17,11 +17,21 @@ export type UserOptions = {
   trackWeight: boolean;
 };
 
+export type UserMetric = {
+  id: number;
+  name: string;
+  enabled: boolean;
+};
+
+export const MAX_USER_METRICS = 10;
+export const USER_METRIC_NAME_MAX_LENGTH = 40;
+
 export type AuthUser = {
   id: number;
   email: string;
   profile: UserProfile;
   options: UserOptions;
+  metrics: UserMetric[];
 };
 
 export type UpdateUserProfilePayload = {

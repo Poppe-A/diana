@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
 import { CurrentUser, AuthUser } from '../common/decorators/current-user.decorator';
 import { UpdateUserOptionsDto } from './dto/update-user-options.dto';
 import { UpdateUserProfileDto } from './dto/update-user-profile.dto';
+import { CreateUserMetricDto } from '../user-metric/dto/create-user-metric.dto';
+import { UpdateUserMetricDto } from '../user-metric/dto/update-user-metric.dto';
 import { UserService } from './user.service';
 
 @Controller('users')
@@ -21,5 +23,19 @@ export class UserController {
   @Patch('me/options')
   updateOptions(@CurrentUser() user: AuthUser, @Body() dto: UpdateUserOptionsDto) {
     return this.userService.updateOptions(user.id, dto);
+  }
+
+  @Post('me/metrics')
+  createMetric(@CurrentUser() user: AuthUser, @Body() dto: CreateUserMetricDto) {
+    return this.userService.createMetric(user.id, dto.name);
+  }
+
+  @Patch('me/metrics/:id')
+  updateMetric(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateUserMetricDto,
+  ) {
+    return this.userService.updateMetricEnabled(user.id, id, dto.enabled);
   }
 }

@@ -107,6 +107,28 @@ const ANXIETY_CHART_COLOR = '#fbbf24';
 const HEART_RATE_CHART_COLOR = '#e11d48';
 const WEIGHT_CHART_COLOR = '#0d9488';
 
+/** Couleurs des séries personnalisées, distinctes du socle (ressenti, anxiété, sommeil, FC, poids). */
+const CUSTOM_METRIC_CHART_COLORS = [
+  '#2563eb',
+  '#ea580c',
+  '#7c3aed',
+  '#db2777',
+  '#0891b2',
+  '#65a30d',
+  '#b45309',
+  '#4f46e5',
+  '#0f766e',
+  '#be123c',
+] as const;
+
+function customMetricChartColor(index: number): string {
+  return CUSTOM_METRIC_CHART_COLORS[index % CUSTOM_METRIC_CHART_COLORS.length];
+}
+
+function customMetricChartDataKey(metricId: number): string {
+  return `metric_${metricId}`;
+}
+
 /** Épaisseur invisible de la zone cliquable autour de la courbe (SVG stroke). */
 const LINE_HIT_STROKE_PX = 18;
 
@@ -497,6 +519,7 @@ function LogTooltipBody({
   showSleep,
   showRestingHeartRate,
   showWeight,
+  shownCustomMetrics,
   showEvents,
   showPainDetails,
   dayEvents,
@@ -510,6 +533,7 @@ function LogTooltipBody({
   showSleep: boolean;
   showRestingHeartRate: boolean;
   showWeight: boolean;
+  shownCustomMetrics: Array<{ id: number; name: string; color: string }>;
   showEvents: boolean;
   showPainDetails: boolean;
   dayEvents: UserEventView[];
@@ -581,6 +605,18 @@ function LogTooltipBody({
           </Box>
         </Typography>
       ) : null}
+      {shownCustomMetrics.map((metric) => {
+        const value = row.metricValues?.find((entry) => entry.metricId === metric.id);
+        if (value === undefined) return null;
+        return (
+          <Typography key={metric.id} component="div" variant="body2">
+            {metric.name} :{' '}
+            <Box component="span" sx={{ color: metric.color, fontWeight: 600 }}>
+              {value.level} / 10
+            </Box>
+          </Typography>
+        );
+      })}
       {showRestingHeartRate && row.restingHeartRate !== null ? (
         <Typography component="div" variant="body2">
           FC au repos :{' '}
@@ -648,6 +684,7 @@ function SensationAxisTooltipContent({
   showSleep,
   showRestingHeartRate,
   showWeight,
+  shownCustomMetrics,
   showEvents,
   showPainDetails,
 }: {
@@ -661,6 +698,7 @@ function SensationAxisTooltipContent({
   showSleep: boolean;
   showRestingHeartRate: boolean;
   showWeight: boolean;
+  shownCustomMetrics: Array<{ id: number; name: string; color: string }>;
   showEvents: boolean;
   showPainDetails: boolean;
 }) {
@@ -701,6 +739,7 @@ function SensationAxisTooltipContent({
                         showSleep={showSleep}
                         showRestingHeartRate={showRestingHeartRate}
                         showWeight={showWeight}
+                        shownCustomMetrics={shownCustomMetrics}
                         showEvents={showEvents}
                         showPainDetails={showPainDetails}
                         dayEvents={eventsOnDay(events, day.date)}
@@ -976,6 +1015,7 @@ export function SensationChart({
     showRestingHeartRateSeries,
     showWeightSeries,
     showPainDetailsInTooltip,
+    customMetrics,
     canShowPeriodBands,
     canShowAnxietySeries,
     canShowSleepSeries,
@@ -990,7 +1030,22 @@ export function SensationChart({
     setShowRestingHeartRateSeries,
     setShowWeightSeries,
     setShowPainDetailsInTooltip,
+    setShowCustomMetricSeries,
   } = useHistoryChartDisplay();
+
+  const customMetricSeries = useMemo(
+    () =>
+      customMetrics.map((metric, index) => ({
+        ...metric,
+        color: customMetricChartColor(index),
+        dataKey: customMetricChartDataKey(metric.id),
+      })),
+    [customMetrics],
+  );
+  const shownCustomMetrics = useMemo(
+    () => customMetricSeries.filter((metric) => metric.shown),
+    [customMetricSeries],
+  );
 
   /** Zoom volontairement en mémoire session uniquement (jamais localStorage). */
   const [pxPerDayOverride, setPxPerDayOverride] = useState<number | null>(null);
@@ -1322,16 +1377,33 @@ export function SensationChart({
     const sleepChartY = smooth(sleepRaw);
     const heartRateChartY = smooth(heartRateRaw);
     const weightChartY = smooth(weightRaw);
+    const customChartY = new Map(
+      shownCustomMetrics.map((metric) => {
+        const raw = days.map((d) => {
+          if (!d.filled || !d.log) return null;
+          const value = d.log.metricValues?.find((entry) => entry.metricId === metric.id);
+          if (value === undefined) return null;
+          return scale0To10ChartY(value.level);
+        });
+        return [metric.id, smooth(raw)] as const;
+      }),
+    );
 
-    return days.map((d, index) => ({
-      date: d.date,
-      sensation: sensation[index],
-      anxietyChartY: anxietyChartY[index],
-      sleepChartY: sleepChartY[index],
-      heartRateChartY: heartRateChartY[index],
-      weightChartY: weightChartY[index],
-    }));
-  }, [days, overviewSmoothConfig]);
+    return days.map((d, index) => {
+      const row: Record<string, string | number | null> = {
+        date: d.date,
+        sensation: sensation[index],
+        anxietyChartY: anxietyChartY[index],
+        sleepChartY: sleepChartY[index],
+        heartRateChartY: heartRateChartY[index],
+        weightChartY: weightChartY[index],
+      };
+      for (const metric of shownCustomMetrics) {
+        row[metric.dataKey] = customChartY.get(metric.id)?.[index] ?? null;
+      }
+      return row;
+    });
+  }, [days, overviewSmoothConfig, shownCustomMetrics]);
 
   const chartLineSeries = useMemo(() => {
     if (dataLoading) {
@@ -1407,6 +1479,14 @@ export function SensationChart({
             },
           ]
         : []),
+      ...shownCustomMetrics.map((metric) => ({
+        dataKey: metric.dataKey,
+        label: '',
+        showMark: false,
+        color: metric.color,
+        connectNulls: false,
+        curve: lineCurve,
+      })),
     ];
     if (series.length > 0) return series;
     return [
@@ -1427,6 +1507,7 @@ export function SensationChart({
     showSensationSeries,
     showSleepSeries,
     showWeightSeries,
+    shownCustomMetrics,
   ]);
 
   const targetTicksInViewport = isMobile ? 7 : 10;
@@ -1489,6 +1570,7 @@ export function SensationChart({
             showSleep={showSleepSeries}
             showRestingHeartRate={showRestingHeartRateSeries}
             showWeight={showWeightSeries}
+            shownCustomMetrics={shownCustomMetrics}
             showEvents={showEventBands}
             showPainDetails={showPainDetailsInTooltip}
           />
@@ -1507,6 +1589,7 @@ export function SensationChart({
     showSleepSeries,
     showRestingHeartRateSeries,
     showWeightSeries,
+    shownCustomMetrics,
     showPainDetailsInTooltip,
     painsByDate,
     zoneLabelsByCode,
@@ -1602,6 +1685,18 @@ export function SensationChart({
       setShowUnfilledDayBands,
       setShowWeightSeries,
     ],
+  );
+
+  const chartDisplaySectionOptions = useMemo(
+    () =>
+      customMetricSeries.map((metric) => ({
+        id: `custom-metric-${metric.id}`,
+        label: metric.name,
+        checked: metric.shown,
+        onChange: (checked: boolean) => setShowCustomMetricSeries(metric.id, checked),
+        visible: true,
+      })),
+    [customMetricSeries, setShowCustomMetricSeries],
   );
 
   const chartDisplayFooterOptions = useMemo(
@@ -1735,6 +1830,7 @@ export function SensationChart({
             <RangeSelector value={range} onChange={onRangeChange} />
             <HistoryChartDisplayMenu
               options={chartDisplayMenuOptions}
+              sectionOptions={chartDisplaySectionOptions}
               footerOptions={chartDisplayFooterOptions}
             />
           </Stack>
@@ -1952,6 +2048,14 @@ export function SensationChart({
               </Typography>
             </Stack>
           ) : null}
+          {shownCustomMetrics.map((metric) => (
+            <Stack key={metric.id} direction="row" alignItems="center" spacing={1}>
+              <Box sx={{ ...legendSeriesSwatchSx, bgcolor: metric.color }} />
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                {metric.name}
+              </Typography>
+            </Stack>
+          ))}
           {showPainDetailsInTooltip && painAxisDates.length > 0 ? (
             <Stack direction="row" alignItems="center" spacing={0.75}>
               <Box
