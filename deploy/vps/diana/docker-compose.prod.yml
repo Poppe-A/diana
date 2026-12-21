@@ -2,8 +2,8 @@
 # Prérequis : la stack infra (MySQL mutualisé + réseau shared-db) tourne déjà sur le VPS.
 #
 # Les ports ne sont publiés que sur 127.0.0.1 : seul nginx (natif, HTTPS) y accède.
-#   https://diana.apoppe.com/api/ → 127.0.0.1:3100 (backend)
-#   https://diana.apoppe.com/     → 127.0.0.1:3101 (frontend)
+#   https://diana-backend.apoppe.com → 127.0.0.1:3100 (backend, API /api/v1)
+#   https://diana.apoppe.com         → 127.0.0.1:3101 (frontend)
 name: diana
 
 services:

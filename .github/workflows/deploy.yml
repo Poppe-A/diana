@@ -64,9 +64,9 @@ jobs:
         with:
           context: .
           file: ./apps/frontend/Dockerfile.prod
-          # Front et API sur le même domaine (diana.apoppe.com) : nginx envoie /api/ au backend
+          # URL publique de l'API, injectée au build (front : diana.apoppe.com, API : diana-backend.apoppe.com)
           build-args: |
-            VITE_API_URL=/api/v1
+            VITE_API_URL=https://diana-backend.apoppe.com/api/v1
           push: true
           tags: ${{ env.IMAGE_NAME_FRONTEND }}:latest
           cache-from: type=gha,scope=frontend
