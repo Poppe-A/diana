@@ -7,7 +7,7 @@
     "build": "nest build",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "start:prod": "node dist/main",
+    "start:prod": "node dist/src/main",
     "lint": "tsc --noEmit",
     "migration:create": "cross-var node ../../node_modules/typeorm/cli-ts-node-commonjs.js migration:create ./database/migrations/$npm_config_name",
     "migrate": "node ../../node_modules/typeorm/cli-ts-node-commonjs.js migration:run -d ./database/utils/datasource.ts",

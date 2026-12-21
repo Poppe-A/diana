@@ -1,4 +1,4 @@
-name: Build and Push Docker Images
+name: Build, push and deploy
 
 on:
   push:
@@ -7,9 +7,8 @@ on:
   workflow_dispatch:
 
 env:
-  REGISTRY: docker.io
-  IMAGE_NAME_BACKEND: antoinepoppe/loghealth-backend
-  IMAGE_NAME_FRONTEND: antoinepoppe/loghealth-frontend
+  IMAGE_NAME_BACKEND: antoinepoppe/diana-backend
+  IMAGE_NAME_FRONTEND: antoinepoppe/diana-frontend
 
 jobs:
   build-and-push-backend:
@@ -30,24 +29,16 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
-      - name: Extract metadata for backend
-        id: meta-backend
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE_NAME_BACKEND }}
-          tags: |
-            type=raw,value=latest
-
       - name: Build and push backend image
         uses: docker/build-push-action@v5
         with:
-          context: ./apps/backend
+          # Le Dockerfile attend la racine du monorepo (yarn.lock unique + workspaces)
+          context: .
           file: ./apps/backend/Dockerfile.prod
           push: true
-          tags: ${{ steps.meta-backend.outputs.tags }}
-          labels: ${{ steps.meta-backend.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: ${{ env.IMAGE_NAME_BACKEND }}:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
           platforms: linux/amd64
 
   build-and-push-frontend:
@@ -68,24 +59,18 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
-      - name: Extract metadata for frontend
-        id: meta-frontend
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE_NAME_FRONTEND }}
-          tags: |
-            type=raw,value=latest
-
       - name: Build and push frontend image
         uses: docker/build-push-action@v5
         with:
-          context: ./apps/frontend
+          context: .
           file: ./apps/frontend/Dockerfile.prod
+          # URL publique de l'API, injectée au build (front : diana.apoppe.com, API : diana-backend.apoppe.com)
+          build-args: |
+            VITE_API_URL=https://diana-backend.apoppe.com/api/v1
           push: true
-          tags: ${{ steps.meta-frontend.outputs.tags }}
-          labels: ${{ steps.meta-frontend.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: ${{ env.IMAGE_NAME_FRONTEND }}:latest
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
           platforms: linux/amd64
 
   deploy:
@@ -93,16 +78,34 @@ jobs:
     runs-on: ubuntu-latest
     needs: [build-and-push-backend, build-and-push-frontend]
     steps:
+      - name: Checkout deployment files
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: deploy/vps
+
+      # Recopie deploy/vps/diana dans ~/diana (le .env, absent du repo, n'est pas touché)
+      - name: Copy deployment files
+        uses: appleboy/scp-action@v1.0.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          port: 22
+          source: deploy/vps/diana
+          target: .
+          strip_components: 2
+          overwrite: true
+
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_KEY }}
-          port: 22 # todo changer
+          port: 22
           script_stop: true
           command_timeout: 10m
           script: |
-            cd loghealth
+            cd diana
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
