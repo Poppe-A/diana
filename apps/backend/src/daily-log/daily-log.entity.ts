@@ -26,7 +26,7 @@ export class DailyLog {
   @Column({ type: 'date' })
   date: string;
 
-  /** ciphertext AES-256-GCM (entier −10…+10 en clair côté appli) */
+  /** ciphertext AES-256-GCM (entier 0…10 en clair côté appli) */
   @Column({ type: 'text' })
   sensation: string;
 
@@ -36,6 +36,26 @@ export class DailyLog {
   /** ciphertext AES-256-GCM (`0` / `1` en clair côté appli) */
   @Column({ type: 'text' })
   isPeriodDay: string;
+
+  /** Intensité du flux 1…5 ; null si pas de règles ou non renseigné */
+  @Column({ type: 'tinyint', unsigned: true, nullable: true })
+  periodFlow: number | null;
+
+  /** Niveau d'anxiété 0…10 */
+  @Column({ type: 'tinyint', unsigned: true, default: 0 })
+  anxietyLevel: number;
+
+  /** Qualité du sommeil 0…10 */
+  @Column({ type: 'tinyint', unsigned: true, default: 0 })
+  sleepQuality: number;
+
+  /** Fréquence cardiaque au repos (bpm) */
+  @Column({ type: 'smallint', unsigned: true, nullable: true })
+  restingHeartRate: number | null;
+
+  /** Poids en kilogrammes */
+  @Column({ type: 'decimal', precision: 5, scale: 1, nullable: true })
+  weightKg: string | null;
 
   @CreateDateColumn({ type: 'timestamp' })
   createdAt: Date;

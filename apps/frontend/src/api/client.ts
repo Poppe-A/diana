@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const baseURL = import.meta.env.VITE_API_URL ?? 'http://localhost:3100/api/v1';
+/** En dev, `/api/v1` passe par le proxy Vite — même origine sur Mac et mobile. */
+const baseURL = import.meta.env.VITE_API_URL ?? '/api/v1';
 
 export const api = axios.create({
   baseURL,

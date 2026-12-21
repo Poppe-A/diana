@@ -1,5 +1,8 @@
 # Production frontend (monorepo root as build context)
-FROM node:24-alpine AS builder
+FROM node:26.13.1-alpine AS builder
+
+# Node >= 25 n'embarque plus yarn (corepack retiré)
+RUN npm install -g yarn@1.22.22
 
 WORKDIR /app
 

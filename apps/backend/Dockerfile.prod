@@ -1,9 +1,10 @@
 # Production image (monorepo root as build context)
-FROM node:24-alpine
+FROM node:26.13.1-alpine
 
 ENV TZ="Europe/Paris"
 
-RUN apk add --no-cache python3 make g++
+# Node >= 25 n'embarque plus yarn (corepack retiré)
+RUN apk add --no-cache python3 make g++ && npm install -g yarn@1.22.22
 
 WORKDIR /app
 

@@ -1,111 +1,137 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LineChart } from '@mui/x-charts/LineChart';
-import { ChartsReferenceLine } from '@mui/x-charts';
-import { Stack, ToggleButton, ToggleButtonGroup, Typography, Box, Chip } from '@mui/material';
-import dayjs from 'dayjs';
-import 'dayjs/locale/fr';
-import { PageLayout } from '../../components/PageLayout';
-import { api } from '../../api/client';
-import type { DailyLogView } from '../dailyLog/DashboardPage';
-
-dayjs.locale('fr');
-
-type RangeKey = '30d' | '3m' | '1y';
-
-function rangeToDates(key: RangeKey): { from: string; to: string } {
-  const to = dayjs();
-  const from =
-    key === '30d' ? to.subtract(30, 'day') : key === '3m' ? to.subtract(3, 'month') : to.subtract(1, 'year');
-  return { from: from.format('YYYY-MM-DD'), to: to.format('YYYY-MM-DD') };
-}
+import type { HistoryViewportStats } from './utils/historyViewportStats';
+import { Alert, Stack } from '@mui/material';
+import { AppLayout } from '../../components/layout/AppLayout';
+import { HistorySummary } from './components/HistorySummary';
+import { HistoryLogEditDialog } from './components/HistoryLogEditDialog';
+import { SensationChart } from './components/SensationChart';
+import { PeriodDaysList } from './components/PeriodDaysList';
+import { useHistoryEvents } from './hooks/useHistoryEvents';
+import { rangeToDates, useHistoryLogs, type RangeKey } from './hooks/useHistoryLogs';
+import { useHistoryChartDisplay, HistoryChartDisplayProvider } from './hooks/useHistoryChartDisplay';
+import { useHistoryPains } from './hooks/useHistoryPains';
+import { resolveChartDays } from './utils/chartDaysForRange';
+import {
+  CHART_HELP_ZOOM_MIN_POINTS,
+  HistoryChartHelpButton,
+} from './components/HistoryChartHelpButton';
+import type { DailyLogView } from '../dailyLog/types';
+import type { PhysicalPainView } from '../physicalPain/types';
 
 export function HistoryPage() {
+  return (
+    <HistoryChartDisplayProvider>
+      <HistoryPageContent />
+    </HistoryChartDisplayProvider>
+  );
+}
+
+function HistoryPageContent() {
   const [range, setRange] = useState<RangeKey>('30d');
-  const [logs, setLogs] = useState<DailyLogView[]>([]);
+  const { days, filledCount, initialLoading, isRefreshing, error, periodDates, average, patchDay } =
+    useHistoryLogs(range);
+  const { events } = useHistoryEvents(range);
+  const { showPainDetailsInTooltip, canShowPeriodBands } = useHistoryChartDisplay();
+  const chartDataLoading = initialLoading || isRefreshing;
+  const chartDays = useMemo(
+    () => resolveChartDays(range, days, chartDataLoading),
+    [range, days, chartDataLoading],
+  );
+  const painsRangeFrom = chartDays[0]?.date;
+  const painsRangeTo = chartDays[chartDays.length - 1]?.date;
+  const { painsByDate, zoneLabelsByCode, patchPainsForDay } = useHistoryPains(
+    painsRangeFrom,
+    painsRangeTo,
+    showPainDetailsInTooltip && !chartDataLoading,
+  );
+  const [editDate, setEditDate] = useState<string | null>(null);
+  const [viewportStats, setViewportStats] = useState<HistoryViewportStats | null>(null);
 
-  const load = useCallback(async () => {
-    const { from, to } = rangeToDates(range);
-    const { data } = await api.get<DailyLogView[]>('/daily-logs', { params: { from, to } });
-    setLogs(data);
-  }, [range]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const dataset = useMemo(
-    () =>
-      logs.map((l) => ({
-        date: l.date,
-        sensation: l.sensation,
-      })),
-    [logs],
+  const handleLogUpdated = useCallback(
+    (log: DailyLogView) => {
+      patchDay(log);
+    },
+    [patchDay],
   );
 
-  const periodDates = useMemo(() => logs.filter((l) => l.isPeriodDay).map((l) => l.date), [logs]);
+  const handlePainsUpdated = useCallback(
+    (pains: PhysicalPainView[]) => {
+      const painDate = pains[0]?.date ?? editDate;
+      if (painDate) {
+        patchPainsForDay(painDate, pains);
+      }
+    },
+    [editDate, patchPainsForDay],
+  );
 
-  const avg =
-    logs.length > 0 ? (logs.reduce((s, l) => s + l.sensation, 0) / logs.length).toFixed(1) : '—';
+  const handleViewportStatsChange = useCallback((stats: HistoryViewportStats | null) => {
+    setViewportStats(stats);
+  }, []);
+
+  useEffect(() => {
+    setViewportStats(null);
+  }, [range]);
+
+  const { from: rangeMinDate, to: rangeMaxDate } = useMemo(() => rangeToDates(range), [range]);
+
+  const selectedDay = useMemo(
+    () => (editDate ? days.find((d) => d.date === editDate) : undefined),
+    [editDate, days],
+  );
+
+  const chartZoomHelpActive = chartDays.length >= CHART_HELP_ZOOM_MIN_POINTS;
 
   return (
-    <PageLayout title="Historique">
+    <AppLayout
+      title="Historique"
+      subtitle="Visualise l’évolution de ton ressenti dans le temps"
+      maxWidth="md"
+      action={<HistoryChartHelpButton zoomActive={chartZoomHelpActive} />}
+    >
       <Stack spacing={3}>
-        <ToggleButtonGroup
-          exclusive
-          value={range}
-          onChange={(_, v) => v && setRange(v)}
-          color="primary"
-        >
-          <ToggleButton value="30d">30 jours</ToggleButton>
-          <ToggleButton value="3m">3 mois</ToggleButton>
-          <ToggleButton value="1y">1 an</ToggleButton>
-        </ToggleButtonGroup>
+        <HistorySummary
+          count={viewportStats?.count ?? filledCount}
+          average={viewportStats?.average ?? average}
+          periodDays={viewportStats?.periodDays ?? periodDates.length}
+          showPeriodDays={canShowPeriodBands}
+          viewportLabel={
+            viewportStats
+              ? { dateFrom: viewportStats.dateFrom, dateTo: viewportStats.dateTo }
+              : undefined
+          }
+        />
 
-        <Typography variant="body2" color="text.secondary">
-          Moyenne du ressenti sur la période : <strong>{avg}</strong> · {logs.length} jour(s){' '}
-          enregistré(s) — échelle −10 (mal-être) à +10 (bien-être).
-        </Typography>
+        {error && <Alert severity="error">{error}</Alert>}
 
-        {dataset.length === 0 ? (
-          <Typography>Aucune donnée sur cette période.</Typography>
-        ) : (
-          <Box sx={{ width: '100%', overflowX: 'auto' }}>
-            <LineChart
-              dataset={dataset}
-              xAxis={[{ scaleType: 'band', dataKey: 'date' }]}
-              yAxis={[{ min: -10, max: 10, domainLimit: 'strict' }]}
-              series={[{ dataKey: 'sensation', label: 'Ressenti', showMark: true }]}
-              height={320}
-              margin={{ left: 48, right: 16, top: 16, bottom: 32 }}
-            >
-              <ChartsReferenceLine
-                y={0}
-                lineStyle={{ stroke: '#757575', strokeDasharray: '4 4', opacity: 0.8 }}
-              />
-              {periodDates.map((d) => (
-                <ChartsReferenceLine
-                  key={d}
-                  x={d}
-                  lineStyle={{ stroke: '#ad1457', strokeWidth: 28, opacity: 0.22 }}
-                />
-              ))}
-            </LineChart>
-          </Box>
-        )}
+        <SensationChart
+          days={chartDays}
+          range={range}
+          onRangeChange={setRange}
+          events={events}
+          dataLoading={chartDataLoading}
+          painsByDate={painsByDate}
+          zoneLabelsByCode={zoneLabelsByCode}
+          onSelectDate={chartDataLoading ? undefined : setEditDate}
+          onViewportStatsChange={chartDataLoading ? undefined : handleViewportStatsChange}
+        />
 
-        {periodDates.length > 0 && (
-          <Box>
-            <Typography variant="subtitle2" gutterBottom>
-              Jours de règles
-            </Typography>
-            <Stack direction="row" gap={1} flexWrap="wrap">
-              {periodDates.map((d) => (
-                <Chip key={d} label={dayjs(d).format('D MMM')} size="small" />
-              ))}
-            </Stack>
-          </Box>
-        )}
+        {canShowPeriodBands ? (
+          <PeriodDaysList dates={periodDates} onDateClick={setEditDate} />
+        ) : null}
+
+        <HistoryLogEditDialog
+          open={editDate !== null}
+          date={editDate}
+          minDate={rangeMinDate}
+          maxDate={rangeMaxDate}
+          filled={selectedDay?.filled ?? false}
+          initialLog={selectedDay?.log ?? null}
+          onDateChange={setEditDate}
+          onClose={() => setEditDate(null)}
+          onLogUpdated={handleLogUpdated}
+          onPainsUpdated={handlePainsUpdated}
+        />
       </Stack>
-    </PageLayout>
+    </AppLayout>
   );
 }
