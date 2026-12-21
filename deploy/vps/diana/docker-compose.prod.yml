@@ -1,0 +1,36 @@
+# Application Diana en production — déployée dans /home/antoine/diana par la CI.
+# Prérequis : la stack infra (MySQL mutualisé + réseau shared-db) tourne déjà sur le VPS.
+#
+# Les ports ne sont publiés que sur 127.0.0.1 : seul nginx (natif, HTTPS) y accède.
+#   https://diana.apoppe.com/api/ → 127.0.0.1:3100 (backend)
+#   https://diana.apoppe.com/     → 127.0.0.1:3101 (frontend)
+name: diana
+
+services:
+  backend:
+    image: antoinepoppe/diana-backend:latest
+    restart: always
+    mem_limit: 512m
+    env_file:
+      - .env
+    environment:
+      # MySQL mutualisé, joint via le réseau Docker shared-db (prioritaire sur .env)
+      MYSQL_HOST: mysql
+      MYSQL_PORT: '3306'
+      NODE_ENV: production
+      PORT: '3000'
+    ports:
+      - '127.0.0.1:3100:3000'
+    networks:
+      - shared-db
+
+  frontend:
+    image: antoinepoppe/diana-frontend:latest
+    restart: always
+    mem_limit: 128m
+    ports:
+      - '127.0.0.1:3101:80'
+
+networks:
+  shared-db:
+    external: true
