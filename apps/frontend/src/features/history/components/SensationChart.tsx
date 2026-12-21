@@ -25,7 +25,6 @@ import {
   useXAxis,
   useXScale,
 } from '@mui/x-charts';
-import { useChartContext } from '@mui/x-charts/context/ChartProvider';
 import { AnimatedLine, LineChart } from '@mui/x-charts/LineChart';
 import type { AnimatedLineProps } from '@mui/x-charts/LineChart';
 import { chartsTooltipClasses } from '@mui/x-charts/ChartsTooltip';
@@ -333,7 +332,7 @@ const LineInteractionContext = createContext<{
 function WideHitAnimatedLine(props: AnimatedLineProps) {
   const ctx = useContext(LineInteractionContext);
   const xAxisConfig = useXAxis<'band'>();
-  const { instance } = useChartContext();
+  const drawingArea = useDrawingArea();
 
   const {
     onPointerEnter,
@@ -357,7 +356,8 @@ function WideHitAnimatedLine(props: AnimatedLineProps) {
       const svg = event.currentTarget.ownerSVGElement;
       if (!svg) return;
       const pt = svgEventPoint(svg, event);
-      if (!instance.isPointInside(pt.x, pt.y)) return;
+      const { left, top, width, height } = drawingArea;
+      if (pt.x < left || pt.x > left + width || pt.y < top || pt.y > top + height) return;
 
       const axisData = xAxisConfig.data;
       if (!axisData?.length) return;
@@ -371,7 +371,7 @@ function WideHitAnimatedLine(props: AnimatedLineProps) {
 
       ctx.onSelectDate(ctx.days[dataIndex].date);
     },
-    [ctx, instance, xAxisConfig],
+    [ctx, drawingArea, xAxisConfig],
   );
 
   return (
